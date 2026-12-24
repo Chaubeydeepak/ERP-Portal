@@ -1,0 +1,6 @@
+@WorkERP.API_HostAddress = http://localhost:5083
+
+GET {{WorkERP.API_HostAddress}}/weatherforecast/
+Accept: application/json
+
+###
