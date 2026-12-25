@@ -1,8 +1,5 @@
 namespace WorkERP.Application.Features.Users
 {
-    // The logged-in user who is making the request
-    public record Actor(Guid Id, bool IsAdmin);
-
     public record CreateUserRequest(string FullName, string Email, string? PhoneNumber, string TemporaryPassword, List<string> Roles);
 
     public record UpdateUserRequest(string FullName, string? PhoneNumber, bool IsActive);
@@ -13,11 +10,13 @@ namespace WorkERP.Application.Features.Users
 
     // Never contains the password hash
     public record UserResponse(
-        Guid Id,
+        int Number,
         string FullName,
         string Email,
         string? PhoneNumber,
         bool IsActive,
         bool MustChangePassword,
-        List<string> Roles);
+        List<string> Roles,
+        string? CreatedByName,      // only with Audit.View
+        string? UpdatedByName);
 }

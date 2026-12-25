@@ -1,3 +1,4 @@
+using WorkERP.Application.Common;
 using Microsoft.EntityFrameworkCore;
 using WorkERP.Application.Interfaces;
 using WorkERP.Domain.Entities;
@@ -14,27 +15,24 @@ namespace WorkERP.Application.Features.Users
 
         private readonly IApplicationDbContext _db;
         private readonly IPasswordHasher _passwordHasher;
+        private readonly ICurrentUser _currentUser;
+        private readonly IAccountEmails _emails;
 
-        public UserService(IApplicationDbContext db, IPasswordHasher passwordHasher)
+        public UserService(IApplicationDbContext db, IPasswordHasher passwordHasher, ICurrentUser currentUser, IAccountEmails emails)
         {
             _db = db;
             _passwordHasher = passwordHasher;
+            _currentUser = currentUser;
+            _emails = emails;
         }
 
-        public async Task<List<UserResponse>> GetAllAsync(CancellationToken cancellationToken)
-        {
-            var users = await UsersWithRoles()
-                .AsNoTracking()
-                .OrderBy(u => u.FullName)
-                .ToListAsync(cancellationToken);
+        public Task<PagedResult<UserResponse>> GetAllAsync(PageQuery page, CancellationToken cancellationToken) =>
+            Project(_db.Users.OrderBy(u => u.Number)).ToPagedAsync(page, cancellationToken);
 
-            return users.Select(ToResponse).ToList();
-        }
-
-        public async Task<Result<UserResponse>> GetByIdAsync(Guid id, CancellationToken cancellationToken)
+        public async Task<Result<UserResponse>> GetByNumberAsync(int number, CancellationToken cancellationToken)
         {
-            var user = await FindAsync(id, cancellationToken);
-            return user is null ? UserNotFound : Result<UserResponse>.Success(ToResponse(user));
+            var user = await Project(_db.Users.Where(u => u.Number == number)).FirstOrDefaultAsync(cancellationToken);
+            return user is null ? UserNotFound : Result<UserResponse>.Success(user);
         }
 
         public async Task<Result<UserResponse>> CreateAsync(CreateUserRequest request, Actor actor, CancellationToken cancellationToken)
@@ -62,6 +60,7 @@ namespace WorkERP.Application.Features.Users
             }
 
             _db.Users.Add(user);
+            _emails.Welcome(user, request.TemporaryPassword, roles.Select(r => r.Name).ToList());
 
             try
             {
@@ -72,12 +71,12 @@ namespace WorkERP.Application.Features.Users
                 return emailUsed;   // two requests with the same email at the same moment
             }
 
-            return Result<UserResponse>.Success(ToResponse(user));
+            return await GetByNumberAsync(user.Number, cancellationToken);
         }
 
-        public async Task<Result<UserResponse>> UpdateAsync(Guid id, UpdateUserRequest request, Actor actor, CancellationToken cancellationToken)
+        public async Task<Result<UserResponse>> UpdateAsync(int number, UpdateUserRequest request, Actor actor, CancellationToken cancellationToken)
         {
-            var user = await FindAsync(id, cancellationToken);
+            var user = await FindAsync(number, cancellationToken);
             if (user is null) return UserNotFound;
             if (!actor.IsAdmin && IsAdmin(user)) return AdminOnly;
 
@@ -93,12 +92,12 @@ namespace WorkERP.Application.Features.Users
             user.IsActive = request.IsActive;
 
             await _db.SaveChangesAsync(cancellationToken);
-            return Result<UserResponse>.Success(ToResponse(user));
+            return await GetByNumberAsync(user.Number, cancellationToken);
         }
 
-        public async Task<Result<UserResponse>> SetRolesAsync(Guid id, SetUserRolesRequest request, Actor actor, CancellationToken cancellationToken)
+        public async Task<Result<UserResponse>> SetRolesAsync(int number, SetUserRolesRequest request, Actor actor, CancellationToken cancellationToken)
         {
-            var user = await FindAsync(id, cancellationToken);
+            var user = await FindAsync(number, cancellationToken);
             if (user is null) return UserNotFound;
 
             var (roles, error) = await FindRolesAsync(request.Roles, cancellationToken);
@@ -107,6 +106,10 @@ namespace WorkERP.Application.Features.Users
             var willBeAdmin = roles.Any(r => r.Name == RoleNames.Admin);
             if (!actor.IsAdmin && (IsAdmin(user) || willBeAdmin)) return AdminOnly;
             if (!willBeAdmin && await IsLastActiveAdminAsync(user, cancellationToken)) return LastAdmin;
+
+            var oldRoles = user.UserRoles.Select(ur => ur.Role.Name).OrderBy(name => name).ToList();
+            var newRoles = roles.Select(r => r.Name).OrderBy(name => name).ToList();
+            if (!oldRoles.SequenceEqual(newRoles)) _emails.RolesChanged(user, oldRoles, newRoles);
 
             var wantedIds = roles.Select(r => r.Id).ToHashSet();
             _db.UserRoles.RemoveRange(user.UserRoles.Where(ur => !wantedIds.Contains(ur.RoleId)).ToList());
@@ -120,17 +123,18 @@ namespace WorkERP.Application.Features.Users
             await RevokeTokensAsync(user.Id, cancellationToken);
             await _db.SaveChangesAsync(cancellationToken);
 
-            return await GetByIdAsync(id, cancellationToken);
+            return await GetByNumberAsync(number, cancellationToken);
         }
 
-        public async Task<Result> ResetPasswordAsync(Guid id, ResetPasswordRequest request, Actor actor, CancellationToken cancellationToken)
+        public async Task<Result> ResetPasswordAsync(int number, ResetPasswordRequest request, Actor actor, CancellationToken cancellationToken)
         {
-            var user = await FindAsync(id, cancellationToken);
+            var user = await FindAsync(number, cancellationToken);
             if (user is null) return Result.Failure(UserNotFound.Type, UserNotFound.Message);
             if (!actor.IsAdmin && IsAdmin(user)) return Result.Failure(AdminOnly.Type, AdminOnly.Message);
             if (user.Id == actor.Id) return Result.Failure(ErrorType.Conflict, "Use change-password for your own account.");
 
             user.PasswordHash = _passwordHasher.Hash(request.TemporaryPassword);
+            _emails.PasswordReset(user, request.TemporaryPassword);
             user.MustChangePassword = true;
             user.FailedLoginCount = 0;
             user.LockoutEndsAt = null;
@@ -140,9 +144,9 @@ namespace WorkERP.Application.Features.Users
             return Result.Success();
         }
 
-        public async Task<Result> DeleteAsync(Guid id, Actor actor, CancellationToken cancellationToken)
+        public async Task<Result> DeleteAsync(int number, Actor actor, CancellationToken cancellationToken)
         {
-            var user = await FindAsync(id, cancellationToken);
+            var user = await FindAsync(number, cancellationToken);
             if (user is null) return Result.Failure(UserNotFound.Type, UserNotFound.Message);
             if (!actor.IsAdmin && IsAdmin(user)) return Result.Failure(AdminOnly.Type, AdminOnly.Message);
             if (user.Id == actor.Id) return Result.Failure(ErrorType.Conflict, "You cannot delete yourself.");
@@ -154,11 +158,29 @@ namespace WorkERP.Application.Features.Users
             return Result.Success();
         }
 
+        // Reads only what the response needs (never the password hash), with the roles
+        private IQueryable<UserResponse> Project(IQueryable<User> users)
+        {
+            var showWho = _currentUser.Can(PermissionNames.AuditView);
+
+            return
+            users.Select(u => new UserResponse(
+                u.Number,
+                u.FullName,
+                u.Email,
+                u.PhoneNumber,
+                u.IsActive,
+                u.MustChangePassword,
+                u.UserRoles.Select(ur => ur.Role.Name).OrderBy(name => name).ToList(),
+                showWho ? _db.Users.Where(x => x.Id == u.CreatedById).Select(x => x.FullName).FirstOrDefault() : null,
+                showWho ? _db.Users.Where(x => x.Id == u.UpdatedById).Select(x => x.FullName).FirstOrDefault() : null));
+        }
+
         private IQueryable<User> UsersWithRoles() =>
             _db.Users.Include(u => u.UserRoles).ThenInclude(ur => ur.Role);
 
-        private Task<User?> FindAsync(Guid id, CancellationToken cancellationToken) =>
-            UsersWithRoles().FirstOrDefaultAsync(u => u.Id == id, cancellationToken);
+        private Task<User?> FindAsync(int number, CancellationToken cancellationToken) =>
+            UsersWithRoles().FirstOrDefaultAsync(u => u.Number == number, cancellationToken);
 
         private static bool IsAdmin(User user) => user.UserRoles.Any(ur => ur.Role.Name == RoleNames.Admin);
 
@@ -194,14 +216,5 @@ namespace WorkERP.Application.Features.Users
                 token.IsRevoked = true;
             }
         }
-
-        private static UserResponse ToResponse(User user) => new(
-            user.Id,
-            user.FullName,
-            user.Email,
-            user.PhoneNumber,
-            user.IsActive,
-            user.MustChangePassword,
-            user.UserRoles.Select(ur => ur.Role.Name).OrderBy(name => name).ToList());
     }
 }

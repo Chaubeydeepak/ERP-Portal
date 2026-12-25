@@ -1,15 +1,19 @@
 ﻿using Microsoft.EntityFrameworkCore;
 using WorkERP.Application.Interfaces;
 using WorkERP.Domain.Entities;
+using WorkERP.Infrastructure.Data.Auditing;
 using WorkERP.Infrastructure.Data.Seed;
 
 namespace WorkERP.Infrastructure.Data
 {
     public class ApplicationDbContext : DbContext, IApplicationDbContext
     {
-        public ApplicationDbContext(DbContextOptions<ApplicationDbContext> options)
+        private readonly ICurrentUser _currentUser;
+
+        public ApplicationDbContext(DbContextOptions<ApplicationDbContext> options, ICurrentUser currentUser)
             : base(options)
         {
+            _currentUser = currentUser;
         }
 
         public DbSet<User> Users { get; set; }
@@ -18,6 +22,10 @@ namespace WorkERP.Infrastructure.Data
         public DbSet<UserRole> UserRoles { get; set; }
         public DbSet<RolePermission> RolePermissions { get; set; }
         public DbSet<RefreshToken> RefreshTokens { get; set; }
+        public DbSet<Project> Projects { get; set; }
+        public DbSet<TaskItem> Tasks { get; set; }
+        public DbSet<AuditLog> AuditLogs { get; set; }
+        public DbSet<EmailMessage> EmailMessages { get; set; }
 
         protected override void OnModelCreating(ModelBuilder modelBuilder)
         {
@@ -55,6 +63,8 @@ namespace WorkERP.Infrastructure.Data
             // User, Role and Permission indexes skip soft-deleted rows, so an email or name can be used again.
             modelBuilder.Entity<User>(entity =>
             {
+                entity.Property(u => u.Number).UseIdentityColumn();
+                entity.HasIndex(u => u.Number).IsUnique();
                 entity.Property(u => u.FullName).HasMaxLength(150);
                 entity.Property(u => u.Email).HasMaxLength(256);
                 entity.Property(u => u.PasswordHash).HasMaxLength(200);
@@ -83,6 +93,47 @@ namespace WorkERP.Infrastructure.Data
                 entity.Property(t => t.IsRevoked).IsConcurrencyToken();    // one token cannot be used twice at once
             });
 
+            modelBuilder.Entity<Project>(entity =>
+            {
+                entity.Property(p => p.Number).UseIdentityColumn(101, 1);    // 101, 102, ...
+                entity.HasIndex(p => p.Number).IsUnique();
+                entity.Property(p => p.Name).HasMaxLength(150);
+                entity.Property(p => p.Description).HasMaxLength(1000);
+                entity.HasIndex(p => p.Name).IsUnique().HasFilter("[IsDeleted] = 0");
+                entity.HasQueryFilter(p => !p.IsDeleted);
+            });
+
+            modelBuilder.Entity<TaskItem>(entity =>
+            {
+                entity.ToTable("Tasks");
+                entity.Property(t => t.Number).UseIdentityColumn();
+                entity.Property(t => t.Title).HasMaxLength(200);
+                entity.Property(t => t.Description).HasMaxLength(4000);
+                entity.HasIndex(t => t.Number).IsUnique();
+
+                entity.HasOne(t => t.Project).WithMany(p => p.Tasks).HasForeignKey(t => t.ProjectId).OnDelete(DeleteBehavior.Restrict);
+                entity.HasOne(t => t.CreatedBy).WithMany().HasForeignKey(t => t.CreatedById).OnDelete(DeleteBehavior.Restrict);
+                entity.HasOne(t => t.Assignee).WithMany().HasForeignKey(t => t.AssigneeId).OnDelete(DeleteBehavior.Restrict);
+                entity.HasQueryFilter(t => !t.IsDeleted);
+            });
+
+            modelBuilder.Entity<AuditLog>(entity =>
+            {
+                entity.Property(a => a.UserName).HasMaxLength(150);
+                entity.Property(a => a.Action).HasMaxLength(30);
+                entity.Property(a => a.EntityType).HasMaxLength(30);
+                entity.Property(a => a.EntityName).HasMaxLength(200);
+                entity.HasIndex(a => new { a.EntityType, a.EntityNumber });    // history of one item
+            });
+
+            modelBuilder.Entity<EmailMessage>(entity =>
+            {
+                entity.Property(m => m.ToEmail).HasMaxLength(256);
+                entity.Property(m => m.Subject).HasMaxLength(200);
+                entity.Property(m => m.LastError).HasMaxLength(500);
+                entity.HasIndex(m => new { m.SentAt, m.NextAttemptAt });    // finding waiting mails
+            });
+
             // Soft delete filters (global)
             modelBuilder.Entity<User>().HasQueryFilter(u => !u.IsDeleted);
             modelBuilder.Entity<Role>().HasQueryFilter(r => !r.IsDeleted);
@@ -94,27 +145,31 @@ namespace WorkERP.Infrastructure.Data
             modelBuilder.SeedRolesAndPermissions();
         }
 
+        // The data and its history are saved in one transaction: both succeed or neither does
         public override int SaveChanges(bool acceptAllChangesOnSuccess)
         {
-            SetUpdatedAt();
-            return base.SaveChanges(acceptAllChangesOnSuccess);
+            var logs = AuditTrail.Capture(this, _currentUser);
+            if (logs.Count == 0) return base.SaveChanges(acceptAllChangesOnSuccess);
+
+            using var transaction = Database.BeginTransaction();
+            var saved = base.SaveChanges(true);
+            AuditLogs.AddRange(logs.Select(create => create()).ToList());
+            base.SaveChanges(true);
+            transaction.Commit();
+            return saved;
         }
 
-        public override Task<int> SaveChangesAsync(bool acceptAllChangesOnSuccess, CancellationToken cancellationToken = default)
+        public override async Task<int> SaveChangesAsync(bool acceptAllChangesOnSuccess, CancellationToken cancellationToken = default)
         {
-            SetUpdatedAt();
-            return base.SaveChangesAsync(acceptAllChangesOnSuccess, cancellationToken);
-        }
+            var logs = AuditTrail.Capture(this, _currentUser);
+            if (logs.Count == 0) return await base.SaveChangesAsync(acceptAllChangesOnSuccess, cancellationToken);
 
-        private void SetUpdatedAt()
-        {
-            foreach (var entry in ChangeTracker.Entries<BaseEntity>())
-            {
-                if (entry.State == EntityState.Modified)
-                {
-                    entry.Entity.UpdatedAt = DateTime.UtcNow;
-                }
-            }
+            await using var transaction = await Database.BeginTransactionAsync(cancellationToken);
+            var saved = await base.SaveChangesAsync(true, cancellationToken);
+            AuditLogs.AddRange(logs.Select(create => create()).ToList());
+            await base.SaveChangesAsync(true, cancellationToken);
+            await transaction.CommitAsync(cancellationToken);
+            return saved;
         }
     }
 }

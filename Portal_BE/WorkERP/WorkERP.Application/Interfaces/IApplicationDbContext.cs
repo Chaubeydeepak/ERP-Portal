@@ -12,6 +12,9 @@ namespace WorkERP.Application.Interfaces
         DbSet<UserRole> UserRoles { get; }
         DbSet<RolePermission> RolePermissions { get; }
         DbSet<RefreshToken> RefreshTokens { get; }
+        DbSet<Project> Projects { get; }
+        DbSet<TaskItem> Tasks { get; }
+        DbSet<AuditLog> AuditLogs { get; }
 
         Task<int> SaveChangesAsync(CancellationToken cancellationToken = default);
     }

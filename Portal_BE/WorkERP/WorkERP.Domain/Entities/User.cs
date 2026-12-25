@@ -2,6 +2,7 @@
 {
     public class User : BaseEntity
     {
+        public int Number { get; set; }                  // short id used in URLs, given by the database
         public string FullName { get; set; } = string.Empty;
         public string Email { get; set; } = string.Empty;
         public string PasswordHash { get; set; } = string.Empty;

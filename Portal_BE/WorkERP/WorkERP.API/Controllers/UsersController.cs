@@ -1,7 +1,9 @@
+using WorkERP.Application.Common;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using WorkERP.Application.Features.Users;
 using WorkERP.Shared.Constants;
+using WorkERP.Shared.Results;
 
 namespace WorkERP.API.Controllers
 {
@@ -17,14 +19,14 @@ namespace WorkERP.API.Controllers
 
         [HttpGet]
         [Authorize(Policy = PermissionNames.UsersView)]
-        public async Task<IActionResult> GetAll(CancellationToken cancellationToken) =>
-            Ok(await _userService.GetAllAsync(cancellationToken));
+        public async Task<IActionResult> GetAll([FromQuery] PageQuery page, CancellationToken cancellationToken) =>
+            Ok(await _userService.GetAllAsync(page, cancellationToken));
 
-        [HttpGet("{id:guid}")]
+        [HttpGet("{number:int}")]
         [Authorize(Policy = PermissionNames.UsersView)]
-        public async Task<IActionResult> GetById(Guid id, CancellationToken cancellationToken)
+        public async Task<IActionResult> GetByNumber(int number, CancellationToken cancellationToken)
         {
-            var result = await _userService.GetByIdAsync(id, cancellationToken);
+            var result = await _userService.GetByNumberAsync(number, cancellationToken);
             return result.IsSuccess ? Ok(result.Value) : ToProblem(result.Error!);
         }
 
@@ -36,45 +38,45 @@ namespace WorkERP.API.Controllers
 
             var result = await _userService.CreateAsync(request, CurrentActor, cancellationToken);
             return result.IsSuccess
-                ? CreatedAtAction(nameof(GetById), new { id = result.Value!.Id }, result.Value)
+                ? CreatedAtAction(nameof(GetByNumber), new { number = result.Value!.Number }, result.Value)
                 : ToProblem(result.Error!);
         }
 
-        [HttpPut("{id:guid}")]
+        [HttpPut("{number:int}")]
         [Authorize(Policy = PermissionNames.UsersUpdate)]
-        public async Task<IActionResult> Update(Guid id, UpdateUserRequest request, CancellationToken cancellationToken)
+        public async Task<IActionResult> Update(int number, UpdateUserRequest request, CancellationToken cancellationToken)
         {
             if (await ValidateAsync(request, cancellationToken) is { } invalid) return invalid;
 
-            var result = await _userService.UpdateAsync(id, request, CurrentActor, cancellationToken);
+            var result = await _userService.UpdateAsync(number, request, CurrentActor, cancellationToken);
             return result.IsSuccess ? Ok(result.Value) : ToProblem(result.Error!);
         }
 
-        [HttpPut("{id:guid}/roles")]
+        [HttpPut("{number:int}/roles")]
         [Authorize(Policy = PermissionNames.RolesManage)]
-        public async Task<IActionResult> SetRoles(Guid id, SetUserRolesRequest request, CancellationToken cancellationToken)
+        public async Task<IActionResult> SetRoles(int number, SetUserRolesRequest request, CancellationToken cancellationToken)
         {
             if (await ValidateAsync(request, cancellationToken) is { } invalid) return invalid;
 
-            var result = await _userService.SetRolesAsync(id, request, CurrentActor, cancellationToken);
+            var result = await _userService.SetRolesAsync(number, request, CurrentActor, cancellationToken);
             return result.IsSuccess ? Ok(result.Value) : ToProblem(result.Error!);
         }
 
-        [HttpPost("{id:guid}/reset-password")]
+        [HttpPost("{number:int}/reset-password")]
         [Authorize(Policy = PermissionNames.UsersUpdate)]
-        public async Task<IActionResult> ResetPassword(Guid id, ResetPasswordRequest request, CancellationToken cancellationToken)
+        public async Task<IActionResult> ResetPassword(int number, ResetPasswordRequest request, CancellationToken cancellationToken)
         {
             if (await ValidateAsync(request, cancellationToken) is { } invalid) return invalid;
 
-            var result = await _userService.ResetPasswordAsync(id, request, CurrentActor, cancellationToken);
+            var result = await _userService.ResetPasswordAsync(number, request, CurrentActor, cancellationToken);
             return result.IsSuccess ? NoContent() : ToProblem(result.Error!);
         }
 
-        [HttpDelete("{id:guid}")]
+        [HttpDelete("{number:int}")]
         [Authorize(Policy = PermissionNames.UsersDelete)]
-        public async Task<IActionResult> Delete(Guid id, CancellationToken cancellationToken)
+        public async Task<IActionResult> Delete(int number, CancellationToken cancellationToken)
         {
-            var result = await _userService.DeleteAsync(id, CurrentActor, cancellationToken);
+            var result = await _userService.DeleteAsync(number, CurrentActor, cancellationToken);
             return result.IsSuccess ? NoContent() : ToProblem(result.Error!);
         }
     }

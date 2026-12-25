@@ -22,5 +22,10 @@ namespace WorkERP.Shared.Constants
         public const string MeetingsCreate = "Meetings.Create";
         public const string MeetingsUpdate = "Meetings.Update";
         public const string MeetingsDelete = "Meetings.Delete";
+
+        public const string ProjectsView = "Projects.View";
+        public const string ProjectsManage = "Projects.Manage";
+
+        public const string AuditView = "Audit.View";
     }
 }

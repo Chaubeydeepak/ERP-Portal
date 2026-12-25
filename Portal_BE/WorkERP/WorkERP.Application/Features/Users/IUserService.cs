@@ -1,15 +1,16 @@
+using WorkERP.Application.Common;
 using WorkERP.Shared.Results;
 
 namespace WorkERP.Application.Features.Users
 {
     public interface IUserService
     {
-        Task<List<UserResponse>> GetAllAsync(CancellationToken cancellationToken);
-        Task<Result<UserResponse>> GetByIdAsync(Guid id, CancellationToken cancellationToken);
+        Task<PagedResult<UserResponse>> GetAllAsync(PageQuery page, CancellationToken cancellationToken);
+        Task<Result<UserResponse>> GetByNumberAsync(int number, CancellationToken cancellationToken);
         Task<Result<UserResponse>> CreateAsync(CreateUserRequest request, Actor actor, CancellationToken cancellationToken);
-        Task<Result<UserResponse>> UpdateAsync(Guid id, UpdateUserRequest request, Actor actor, CancellationToken cancellationToken);
-        Task<Result<UserResponse>> SetRolesAsync(Guid id, SetUserRolesRequest request, Actor actor, CancellationToken cancellationToken);
-        Task<Result> ResetPasswordAsync(Guid id, ResetPasswordRequest request, Actor actor, CancellationToken cancellationToken);
-        Task<Result> DeleteAsync(Guid id, Actor actor, CancellationToken cancellationToken);
+        Task<Result<UserResponse>> UpdateAsync(int number, UpdateUserRequest request, Actor actor, CancellationToken cancellationToken);
+        Task<Result<UserResponse>> SetRolesAsync(int number, SetUserRolesRequest request, Actor actor, CancellationToken cancellationToken);
+        Task<Result> ResetPasswordAsync(int number, ResetPasswordRequest request, Actor actor, CancellationToken cancellationToken);
+        Task<Result> DeleteAsync(int number, Actor actor, CancellationToken cancellationToken);
     }
 }

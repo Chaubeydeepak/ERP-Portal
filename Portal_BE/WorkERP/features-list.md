@@ -30,19 +30,41 @@ Status: ✅ Done · 🔲 Planned
 | Role | Default access |
 |---|---|
 | Admin | Everything |
-| Manager | All task and meeting permissions, `Users.View` |
-| Employee | `Tasks.View`, `Tasks.Create`, `Tasks.Update`, `Meetings.View` |
+| Manager | All task, meeting and project permissions, `Users.View` |
+| Employee | `Tasks.View`, `Tasks.Create`, `Tasks.Update`, `Meetings.View`, `Projects.View` |
 
-## Task management 🔲
-- Create, update, delete and filter tasks
-- Assign tasks, set priority, status and type
+## Email notifications ✅
+- New account: login ID, temporary password and login URL
+- Password reset and role change
+- Sent in the background, with retries
+
+## History (audit) ✅
+- Who created, last updated and deleted each user, project and task
+- Full change history with old and new values, including role and permission changes
+- Visible only with `Audit.View` (Admin by default)
+
+## Projects and tasks ✅
+- Projects to group tasks
+- Create, view, update and delete tasks with title, description, status, priority, type and due date
+- Short numbers for users, projects and tasks (`WERP-1`, project `101`)
+- Lists are returned in pages
+- Search by title, description or task number
+- Filter by status, priority, type, project, assignee and due date; sort the list
+- My Tasks: today, overdue, upcoming, without date, and their counts
+- One assignee per task
+- Employees see only the tasks they created or were given
+
+## Task improvements 🔲
+- Search and filters for users and projects
+- Comments, activity history, subtasks, tags, attachments
+- Kanban board, reminders, recurring tasks, time tracking
 
 ## Calendar and meetings 🔲
 - Meetings with meeting links
 - Calendar view
 
 ## Later 🔲
-- Notifications
+- In-app notifications
 - Dashboard and reports
 - Azure SQL Database deployment
 - React frontend
