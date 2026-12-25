@@ -1,0 +1,55 @@
+## .NET and Visual Studio
+.vs/
+*.user
+*.userosscache
+*.suo
+*.sln.docstates
+*.rsuser
+
+# Build results
+[Dd]ebug/
+[Rr]elease/
+x64/
+x86/
+[Ww][Ii][Nn]32/
+[Aa][Rr][Mm]/
+[Aa][Rr][Mm]64/
+bld/
+[Bb]in/
+[Oo]bj/
+[Ll]og/
+[Ll]ogs/
+
+# NuGet
+**/[Pp]ackages/*
+!**/[Pp]ackages/build/
+*.nupkg
+*.nuget.props
+*.nuget.targets
+
+# SQL
+*.mdf
+*.ldf
+*.ndf
+
+# Others
+*.dbmdl
+*.jfm
+*.pfx
+*.publishsettings
+Generated_Code/
+
+# Rider / VS Code
+.idea/
+.vscode/
+*.sln.iml
+
+# OS files
+.DS_Store
+Thumbs.db
+ehthumbs.db
+
+# Secrets
+appsettings.Development.json
+appsettings.*.local.json
+secrets.json
