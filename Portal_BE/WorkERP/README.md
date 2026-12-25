@@ -47,6 +47,7 @@ Database pehle Local SQL Server pe chalega, baad mein **Azure SQL Database (Free
 - ✅ JWT Authentication with refresh tokens
 
 ## Documents
+- [Project guide (Hindi + English)](PROJECT-GUIDE-HINDI.md): the project explained for beginners
 - [Backend guide](backend-guide.md): how everything works, and how to run it on a new computer
 - [Features list](features-list.md)
 - [Coding rules](coding-rules.md)

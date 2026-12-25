@@ -6,6 +6,7 @@ using WorkERP.Application;
 using WorkERP.Application.Interfaces;
 using WorkERP.Infrastructure;
 using WorkERP.Infrastructure.Data.Seed;
+using WorkERP.Shared.Helpers;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -37,6 +38,7 @@ builder.Services.AddSwaggerGen(options =>
     });
 });
 builder.Services.AddApplication();
+builder.Services.AddSingleton(new AppClock(builder.Configuration["App:TimeZone"] ?? "Asia/Kolkata"));    // decides what "today" is
 builder.Services.AddHttpContextAccessor();
 builder.Services.AddScoped<ICurrentUser, CurrentUser>();    // who is making the request
 builder.Services.AddInfrastructure(builder.Configuration);

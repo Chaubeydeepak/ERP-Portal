@@ -122,8 +122,8 @@ Shared         -> (nothing)
 WorkERP.API/             Controllers, Authorization, Program.cs, appsettings.json
 WorkERP.Application/     Interfaces, Common, Features/Auth, Users, Roles, Projects, Tasks, AuditLogs
 WorkERP.Domain/          Entities, Enums
-WorkERP.Infrastructure/  Data (DbContext, Migrations, Seed, Auditing), Identity
-WorkERP.Shared/          Constants, Results
+WorkERP.Infrastructure/  Data (DbContext, Migrations, Seed, Auditing), Identity, Email
+WorkERP.Shared/          Constants, Results, Helpers
 ```
 
 

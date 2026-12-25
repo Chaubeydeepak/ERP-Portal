@@ -1,11 +1,13 @@
 using System.Text;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.AspNetCore.DataProtection;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.IdentityModel.Tokens;
 using WorkERP.Application.Interfaces;
 using WorkERP.Infrastructure.Data;
+using WorkERP.Infrastructure.Email;
 using WorkERP.Infrastructure.Identity;
 using WorkERP.Shared.Constants;
 
@@ -26,6 +28,12 @@ namespace WorkERP.Infrastructure
             services.AddSingleton<IPasswordHasher, PasswordHasher>();
             services.AddSingleton<ITokenService, TokenService>();
             services.AddJwtAuthentication(configuration);
+
+            // Email: written to the outbox during a request, sent in the background
+            services.Configure<EmailSettings>(configuration.GetSection("Email"));
+            services.AddDataProtection().SetApplicationName("WorkERP");
+            services.AddScoped<IAccountEmails, AccountEmails>();
+            services.AddHostedService<EmailSenderService>();
 
             return services;
         }

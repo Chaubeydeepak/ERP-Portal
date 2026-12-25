@@ -32,6 +32,9 @@
 - URLs, requests and responses use `Number`, not the GUID `Id`.
 - List endpoints are paged with `ToPagedAsync`.
 - For reading, use `Select` to take only the needed columns.
+- Get "today" from `AppClock`, not from `DateTime.Now`.
+- Put list filters and sorting in a `<Feature>Queries` class.
+- Every sorted, paged list ends with a unique sort key such as `Number`.
 
 ## Validation
 - Every request with input has a FluentValidation validator.
@@ -46,6 +49,7 @@
 
 ## Security
 - Never commit passwords or keys. Use `dotnet user-secrets` locally.
+- Send mail only through the outbox (`IAccountEmails`), never directly inside a request. Do not log mail bodies.
 - Store passwords as BCrypt hashes and refresh tokens as hashes.
 - Role and permission names come from `Shared/Constants`, never typed as text.
 

@@ -16,12 +16,14 @@ namespace WorkERP.Application.Features.Users
         private readonly IApplicationDbContext _db;
         private readonly IPasswordHasher _passwordHasher;
         private readonly ICurrentUser _currentUser;
+        private readonly IAccountEmails _emails;
 
-        public UserService(IApplicationDbContext db, IPasswordHasher passwordHasher, ICurrentUser currentUser)
+        public UserService(IApplicationDbContext db, IPasswordHasher passwordHasher, ICurrentUser currentUser, IAccountEmails emails)
         {
             _db = db;
             _passwordHasher = passwordHasher;
             _currentUser = currentUser;
+            _emails = emails;
         }
 
         public Task<PagedResult<UserResponse>> GetAllAsync(PageQuery page, CancellationToken cancellationToken) =>
@@ -58,6 +60,7 @@ namespace WorkERP.Application.Features.Users
             }
 
             _db.Users.Add(user);
+            _emails.Welcome(user, request.TemporaryPassword, roles.Select(r => r.Name).ToList());
 
             try
             {
@@ -104,6 +107,10 @@ namespace WorkERP.Application.Features.Users
             if (!actor.IsAdmin && (IsAdmin(user) || willBeAdmin)) return AdminOnly;
             if (!willBeAdmin && await IsLastActiveAdminAsync(user, cancellationToken)) return LastAdmin;
 
+            var oldRoles = user.UserRoles.Select(ur => ur.Role.Name).OrderBy(name => name).ToList();
+            var newRoles = roles.Select(r => r.Name).OrderBy(name => name).ToList();
+            if (!oldRoles.SequenceEqual(newRoles)) _emails.RolesChanged(user, oldRoles, newRoles);
+
             var wantedIds = roles.Select(r => r.Id).ToHashSet();
             _db.UserRoles.RemoveRange(user.UserRoles.Where(ur => !wantedIds.Contains(ur.RoleId)).ToList());
 
@@ -127,6 +134,7 @@ namespace WorkERP.Application.Features.Users
             if (user.Id == actor.Id) return Result.Failure(ErrorType.Conflict, "Use change-password for your own account.");
 
             user.PasswordHash = _passwordHasher.Hash(request.TemporaryPassword);
+            _emails.PasswordReset(user, request.TemporaryPassword);
             user.MustChangePassword = true;
             user.FailedLoginCount = 0;
             user.LockoutEndsAt = null;

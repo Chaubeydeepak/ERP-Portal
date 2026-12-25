@@ -25,6 +25,7 @@ namespace WorkERP.Infrastructure.Data
         public DbSet<Project> Projects { get; set; }
         public DbSet<TaskItem> Tasks { get; set; }
         public DbSet<AuditLog> AuditLogs { get; set; }
+        public DbSet<EmailMessage> EmailMessages { get; set; }
 
         protected override void OnModelCreating(ModelBuilder modelBuilder)
         {
@@ -123,6 +124,14 @@ namespace WorkERP.Infrastructure.Data
                 entity.Property(a => a.EntityType).HasMaxLength(30);
                 entity.Property(a => a.EntityName).HasMaxLength(200);
                 entity.HasIndex(a => new { a.EntityType, a.EntityNumber });    // history of one item
+            });
+
+            modelBuilder.Entity<EmailMessage>(entity =>
+            {
+                entity.Property(m => m.ToEmail).HasMaxLength(256);
+                entity.Property(m => m.Subject).HasMaxLength(200);
+                entity.Property(m => m.LastError).HasMaxLength(500);
+                entity.HasIndex(m => new { m.SentAt, m.NextAttemptAt });    // finding waiting mails
             });
 
             // Soft delete filters (global)

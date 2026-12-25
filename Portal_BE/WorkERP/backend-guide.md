@@ -609,7 +609,100 @@ Dates in the database are in UTC. India time is UTC + 5:30.
 
 Changes made before this feature have no "who" and no history. A change made directly in SQL is not logged.
 
-## 14. Change log
+## 14. Filters, search and My Tasks
+
+### List filters
+
+`GET /api/tasks` takes these optional values in the URL. All given filters must match.
+
+| Parameter | Example | Meaning |
+|---|---|---|
+| `search` | `report`, `WERP-12`, `12` | Title, description or task number |
+| `status` | `status=Todo&status=Blocked` | One or more statuses |
+| `priority` | `High` | |
+| `type` | `Bug` | |
+| `projectNumber` | `101` | Tasks of one project |
+| `assigneeNumber` | `2` | Tasks of one person |
+| `dueFrom`, `dueTo` | `2027-01-01` | Due date range |
+| `sortBy` | `Number`, `DueDate`, `Priority`, `Status` | Default `Number` |
+| `desc` | `true`, `false` | Default: newest and highest first, earliest due date first |
+| `page`, `pageSize` | `2`, `20` | Paging |
+
+Filters are applied after the visibility rule, so they never show a task you may not see.
+
+### My Tasks
+
+Open tasks (not `Done` or `Cancelled`) assigned to you, earliest due date first.
+
+| Method and URL | Returns |
+|---|---|
+| `GET /api/tasks/my` | All of them |
+| `GET /api/tasks/my?view=Today` | Due today |
+| `GET /api/tasks/my?view=Overdue` | Due date passed |
+| `GET /api/tasks/my?view=Upcoming` | Due in the next 7 days |
+| `GET /api/tasks/my?view=NoDate` | Without a due date |
+| `GET /api/tasks/my/summary` | The count of each, for a dashboard |
+
+"Today" uses `App:TimeZone` in `appsettings.json` (`Asia/Kolkata`).
+
+### How the query is built
+
+`Features/Tasks/TaskQueries.cs` adds one step at a time, and SQL Server runs a single query at the end:
+
+```
+VisibleTo(actor) -> Filter(filter) -> Sort(...) -> Select -> Skip/Take
+```
+
+## 15. Emails
+
+### Which mails are sent
+
+| When | Mail contains |
+|---|---|
+| A user is created | Role, login ID, temporary password, login URL |
+| An admin resets a password | Login ID, new temporary password, login URL |
+| A user's roles change | Old and new role, login URL |
+
+Mails go to the user's login email, from `Email:SenderEmail`.
+
+### How it works
+
+```
+UserService -> IAccountEmails        writes the mail into the EmailMessages table (the outbox)
+            -> SaveChangesAsync      the user and the mail are saved together
+EmailSenderService                   every 10 seconds, sends waiting mails with MailKit
+```
+
+The request does not wait for the mail server. A failed mail is tried again, up to 5 times. The body is encrypted while it waits and removed after sending.
+
+### Setting up Gmail (once per computer)
+
+1. In the Google account of the sender, turn on **2-Step Verification**.
+2. Open `https://myaccount.google.com/apppasswords`, create an app password and copy the 16 characters.
+3. From the folder that contains `WorkERP.sln`:
+
+```
+dotnet user-secrets set "Email:Password" "<app password>" --project WorkERP.API
+```
+
+4. Restart the API.
+
+Use the app password, not the normal Gmail password. Without it, mails wait in the outbox and are sent after you set it.
+
+### Checking problems
+
+```sql
+SELECT Id, ToEmail, Subject, SentAt, Attempts, LastError FROM EmailMessages ORDER BY Id DESC
+```
+
+After 5 failures a mail is given up. Reset the user's password to send a new one.
+
+### Before going live
+
+- Set `Email:LoginUrl` to the real address. `localhost` opens only on your own computer.
+- The encryption keys are stored on the computer. On a cloud server, keep them in shared storage, or waiting mails cannot be read after a new deployment.
+
+## 16. Change log
 
 ### 25 December 2026
 
@@ -632,11 +725,13 @@ Changes made before this feature have no "who" and no history. A change made dir
 | 15 | Added projects and tasks (migration `AddProjectsAndTasks`) | First main feature |
 | 16 | Short numbers for users, projects and tasks; paged lists (migration `AddShortNumbers`) | Easier URLs and fast lists |
 | 17 | Added who-columns, audit history and `Audit.View` (migration `AddAuditTrail`) | Know who did what |
+| 18 | Task filters, search, sorting and My Tasks | Find work quickly |
+| 19 | Account mails through an outbox (migration `AddEmailOutbox`) | Users get their login details |
 
 ---
 
-## 15. Not built yet
+## 17. Not built yet
 
-- Task filters, search and "My Tasks"
+- Search and filters for users and projects
 - Comments, activity history, subtasks, tags and attachments
 - Meetings and calendar

@@ -4,6 +4,7 @@ using WorkERP.Application.Interfaces;
 using WorkERP.Domain.Entities;
 using WorkERP.Domain.Enums;
 using WorkERP.Shared.Constants;
+using WorkERP.Shared.Helpers;
 using WorkERP.Shared.Results;
 
 namespace WorkERP.Application.Features.Tasks
@@ -17,15 +18,38 @@ namespace WorkERP.Application.Features.Tasks
 
         private readonly IApplicationDbContext _db;
         private readonly ICurrentUser _currentUser;
+        private readonly AppClock _clock;
 
-        public TaskService(IApplicationDbContext db, ICurrentUser currentUser)
+        public TaskService(IApplicationDbContext db, ICurrentUser currentUser, AppClock clock)
         {
             _db = db;
             _currentUser = currentUser;
+            _clock = clock;
         }
 
-        public Task<PagedResult<TaskResponse>> GetAllAsync(PageQuery page, Actor actor, CancellationToken cancellationToken) =>
-            Project(VisibleTo(actor).OrderByDescending(t => t.Number)).ToPagedAsync(page, cancellationToken);
+        public Task<PagedResult<TaskResponse>> GetAllAsync(TaskFilter filter, PageQuery page, Actor actor, CancellationToken cancellationToken) =>
+            // VisibleTo comes first, so a filter can never show a hidden task
+            Project(VisibleTo(actor).Filter(filter).Sort(filter.SortBy, filter.Desc)).ToPagedAsync(page, cancellationToken);
+
+        public Task<PagedResult<TaskResponse>> GetMineAsync(MyTaskView view, PageQuery page, Actor actor, CancellationToken cancellationToken) =>
+            Project(MyOpenTasks(actor).InView(view, _clock.Today).Sort(TaskSort.DueDate, desc: false))
+                .ToPagedAsync(page, cancellationToken);
+
+        public async Task<MyTaskSummary> GetMySummaryAsync(Actor actor, CancellationToken cancellationToken)
+        {
+            var mine = MyOpenTasks(actor);
+            var today = _clock.Today;
+
+            return new MyTaskSummary(
+                await mine.CountAsync(cancellationToken),
+                await mine.InView(MyTaskView.Today, today).CountAsync(cancellationToken),
+                await mine.InView(MyTaskView.Overdue, today).CountAsync(cancellationToken),
+                await mine.InView(MyTaskView.Upcoming, today).CountAsync(cancellationToken),
+                await mine.InView(MyTaskView.NoDate, today).CountAsync(cancellationToken));
+        }
+
+        private IQueryable<TaskItem> MyOpenTasks(Actor actor) =>
+            _db.Tasks.Where(t => t.AssigneeId == actor.Id).Open();
 
         public async Task<Result<TaskResponse>> GetByNumberAsync(int number, Actor actor, CancellationToken cancellationToken)
         {
