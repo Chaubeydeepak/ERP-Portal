@@ -7,7 +7,7 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <ProjectReference Include="..\WorkERP.Applications\WorkERP.Applications.csproj" />
+    <ProjectReference Include="..\WorkERP.Application\WorkERP.Application.csproj" />
     <ProjectReference Include="..\WorkERP.Domain\WorkERP.Domain.csproj" />
     <ProjectReference Include="..\WorkERP.Shared\WorkERP.Shared.csproj" />
   </ItemGroup>

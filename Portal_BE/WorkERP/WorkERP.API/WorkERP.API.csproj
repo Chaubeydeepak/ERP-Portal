@@ -15,8 +15,8 @@
   </ItemGroup>
 
   <ItemGroup>
-    <ProjectReference Include="..\WorkERP.Applications\WorkERP.Applications.csproj" />
-    <ProjectReference Include="..\WorkERP.Infrastructures\WorkERP.Infrastructures.csproj" />
+    <ProjectReference Include="..\WorkERP.Application\WorkERP.Application.csproj" />
+    <ProjectReference Include="..\WorkERP.Infrastructure\WorkERP.Infrastructure.csproj" />
     <ProjectReference Include="..\WorkERP.Shared\WorkERP.Shared.csproj" />
   </ItemGroup>
 

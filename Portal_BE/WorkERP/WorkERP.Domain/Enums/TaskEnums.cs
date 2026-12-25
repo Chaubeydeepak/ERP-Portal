@@ -8,7 +8,7 @@
         Critical = 4
     }
 
-    public enum TaskStatus
+    public enum WorkTaskStatus
     {
         Todo = 1,
         InProgress = 2,

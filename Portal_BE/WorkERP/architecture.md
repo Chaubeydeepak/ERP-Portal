@@ -11,7 +11,7 @@ Isme sirf pure domain related cheezein hoti hain. Koi bhi external dependency na
 
 **Contains:**
 - Entities (User, Task, Meeting, Role, etc.)
-- Enums (TaskStatus, Priority, etc.)
+- Enums (WorkTaskStatus, Priority, etc.)
 - Domain Interfaces (optional)
 - Value Objects (agar zarurat pade)
 
