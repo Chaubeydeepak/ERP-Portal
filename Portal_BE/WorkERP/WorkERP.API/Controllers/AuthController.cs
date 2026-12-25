@@ -3,6 +3,7 @@ using FluentValidation;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
+using WorkERP.API.Authorization;
 using WorkERP.Application.Features.Auth;
 using WorkERP.Shared.Constants;
 
@@ -19,6 +20,7 @@ namespace WorkERP.API.Controllers
             _authService = authService;
         }
 
+        [AllowAnonymous]
         [HttpPost("login")]
         [EnableRateLimiting("auth")]
         public async Task<IActionResult> Login(LoginRequest request, [FromServices] IValidator<LoginRequest> validator, CancellationToken cancellationToken)
@@ -34,6 +36,7 @@ namespace WorkERP.API.Controllers
                 : Ok(response);
         }
 
+        [AllowAnonymous]
         [HttpPost("refresh")]
         [EnableRateLimiting("auth")]
         public async Task<IActionResult> Refresh(RefreshTokenRequest request, [FromServices] IValidator<RefreshTokenRequest> validator, CancellationToken cancellationToken)
@@ -48,6 +51,7 @@ namespace WorkERP.API.Controllers
                 : Ok(response);
         }
 
+        [AllowAnonymous]
         [HttpPost("logout")]
         public async Task<IActionResult> Logout(RefreshTokenRequest request, [FromServices] IValidator<RefreshTokenRequest> validator, CancellationToken cancellationToken)
         {
@@ -58,7 +62,7 @@ namespace WorkERP.API.Controllers
             return NoContent();
         }
 
-        [Authorize]
+        [Authorize(Policy = PolicyNames.AllowTemporaryPassword)]
         [HttpPost("change-password")]
         [EnableRateLimiting("auth")]
         public async Task<IActionResult> ChangePassword(ChangePasswordRequest request, [FromServices] IValidator<ChangePasswordRequest> validator, CancellationToken cancellationToken)
@@ -76,7 +80,7 @@ namespace WorkERP.API.Controllers
         }
 
         // Shows what is inside your access token
-        [Authorize]
+        [Authorize(Policy = PolicyNames.AllowTemporaryPassword)]
         [HttpGet("me")]
         public IActionResult Me() => Ok(new
         {

@@ -35,7 +35,14 @@ builder.Services.AddSwaggerGen(options =>
 });
 builder.Services.AddApplication();
 builder.Services.AddInfrastructure(builder.Configuration);
-builder.Services.AddAuthorization(options => options.AddPermissionPolicies());
+builder.Services.AddAuthorization(options =>
+{
+    options.AddAccessPolicies();
+    options.AddPermissionPolicies();
+});
+
+// Errors are returned in one format, without internal details
+builder.Services.AddProblemDetails();
 
 // At most 10 login-type requests per minute from one IP address
 builder.Services.AddRateLimiter(options =>
@@ -49,6 +56,9 @@ builder.Services.AddRateLimiter(options =>
 var app = builder.Build();
 
 // Configure the HTTP request pipeline.
+// First, so it catches errors from everything below
+app.UseExceptionHandler();
+
 if (app.Environment.IsDevelopment())
 {
     app.UseSwagger();

@@ -322,7 +322,7 @@ Each of these classes **implements** its interface, written the same way as inhe
 - At most 10 login, refresh or change-password requests per minute from one IP address.
 - A refresh token that is used twice cancels all of that user's sessions.
 - While `MustChangePassword` is true, the token carries no roles or permissions.
-- `[Authorize]` on a controller action means a valid access token is required. An action without it is open.
+- Every action needs a valid access token unless it has `[AllowAnonymous]` (see section 10).
 
 ### Try it in Swagger
 
@@ -387,7 +387,111 @@ The API changes role permissions in the database, while `RolePermissionSeed.cs` 
 3. Log in as that user, call `change-password`, then authorize with the new access token.
 4. `GET /api/users` works, `POST /api/users` gives `403`.
 
-## 11. Change log
+### Secure by default
+
+These rules are in `API/Authorization/AccessPolicies.cs`:
+
+| Situation | Who can call the endpoint |
+|---|---|
+| No `[Authorize]` at all (`FallbackPolicy`) | Logged in, with their own password |
+| `[Authorize]` (`DefaultPolicy`) | Logged in, with their own password |
+| `[Authorize(Policy = PermissionNames.X)]` | Admin, or a token with permission `X` |
+| `[Authorize(Policy = PolicyNames.AllowTemporaryPassword)]` | Any logged-in user |
+| `[AllowAnonymous]` | Everyone: `login`, `refresh`, `logout` |
+
+A temporary password puts the claim `must_change_password` in the token.
+
+### Error handling
+
+`AddProblemDetails()` and `UseExceptionHandler()` in `Program.cs` catch every unexpected error. The caller gets a `500` with a general message and a `traceId`. The full error is written to the API log.
+
+## 11. How services are registered, and how to add a new one
+
+### Where registration happens
+
+`Program.cs` does not list the services one by one. It calls one method per layer:
+
+```
+Program.cs
+ |-- AddApplication()      -> WorkERP.Application/DependencyInjection.cs
+ |     |-- IAuthService   = AuthService
+ |     |-- IUserService   = UserService
+ |     |-- IRoleService   = RoleService
+ |     '-- all validators
+ |
+ '-- AddInfrastructure()   -> WorkERP.Infrastructure/DependencyInjection.cs
+       |-- ApplicationDbContext, IApplicationDbContext
+       |-- IPasswordHasher = PasswordHasher
+       |-- ITokenService   = TokenService
+       '-- JWT authentication
+```
+
+`services.AddScoped<IAuthService, AuthService>();` means: "when a class asks for `IAuthService`, give it an `AuthService`".
+
+### What happens when a request arrives
+
+```
+POST /api/auth/login
+  -> ASP.NET Core needs an AuthController
+       its constructor asks for IAuthService
+  -> registered: AuthService
+       its constructor asks for IApplicationDbContext, IPasswordHasher, ITokenService
+  -> all three are registered, so they are created (or reused) and passed in
+  -> AuthController is ready, and Login() runs
+```
+
+### Adding a new feature (example: tasks)
+
+The names below are an example. These files do not exist yet.
+
+```
+1. Domain          Entities/TaskItem.cs                     what is stored
+2. Infrastructure  ApplicationDbContext: DbSet and rules    how it is stored
+3. Application     Interfaces/IApplicationDbContext: DbSet  so services can use it
+4. Infrastructure  new migration + database update          create the table
+5. Application     Features/Tasks/  models, validators,
+                   ITaskService, TaskService                business logic
+6. Application     DependencyInjection.cs: one line         register the service
+7. API             Controllers/TasksController.cs           endpoints
+8. Documents       update the .md files
+```
+
+Step 6 is this line:
+
+```csharp
+services.AddScoped<ITaskService, TaskService>();
+```
+
+`Program.cs` does not change. Validators do not need a line, because `AddValidatorsFromAssembly` finds them.
+
+### Which `DependencyInjection.cs` to use
+
+| The service does | Interface | Class | Register in |
+|---|---|---|---|
+| Business logic | Application | Application | `Application/DependencyInjection.cs` |
+| Talks to something outside (database, email, files) | Application | Infrastructure | `Infrastructure/DependencyInjection.cs` |
+
+### Lifetimes
+
+| Method | A new object is created | Use for |
+|---|---|---|
+| `AddScoped` | once per request | services that use the database |
+| `AddSingleton` | once for the whole app | classes that keep no request data, such as `PasswordHasher` |
+| `AddTransient` | every time it is asked for | small, short-lived helpers |
+
+A singleton must not ask for a scoped service in its constructor.
+
+### If you forget to register
+
+The build succeeds, but the request fails with:
+
+```
+Unable to resolve service for type 'ITaskService' while attempting to activate 'TasksController'
+```
+
+The fix is the line in step 6.
+
+## 12. Change log
 
 ### 25 December 2026
 
@@ -406,11 +510,11 @@ The API changes role permissions in the database, while `RolePermissionSeed.cs` 
 | 11 | Added login, JWT, refresh tokens, logout, password change and lockout (migration `AddLoginLockout`) | Only known users can use the API |
 | 12 | Added permission policies, user APIs and role APIs | The Admin manages users and access |
 | 13 | Updated the project documents | Keep them in step with the code |
+| 14 | Login required by default, temporary passwords blocked, global error handling | Safe even if a new endpoint has no `[Authorize]` |
 
 ---
 
-## 12. Not built yet
+## 13. Not built yet
 
 - Task and meeting APIs
 - Task and meeting entities
-- Error-handling middleware

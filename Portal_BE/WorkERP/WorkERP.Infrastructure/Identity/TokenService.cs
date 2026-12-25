@@ -31,6 +31,11 @@ namespace WorkERP.Infrastructure.Identity
             claims.AddRange(roles.Select(role => new Claim(ClaimNames.Role, role)));
             claims.AddRange(permissions.Select(permission => new Claim(ClaimNames.Permission, permission)));
 
+            if (user.MustChangePassword)
+            {
+                claims.Add(new Claim(ClaimNames.MustChangePassword, "true"));
+            }
+
             var key = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(_settings.Key));
             var expiresAt = DateTime.UtcNow.AddMinutes(_settings.AccessTokenMinutes);
 

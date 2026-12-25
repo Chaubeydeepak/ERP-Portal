@@ -19,7 +19,9 @@
 ## Controllers
 - No business logic. Validate, call the service, return the result.
 - Inherit from `ApiControllerBase`.
-- Protect every action with `[Authorize(Policy = PermissionNames.X)]`. An action without `[Authorize]` is open to everyone.
+- Protect every action with `[Authorize(Policy = PermissionNames.X)]`. Without it, any logged-in user can call the action.
+- Use `[AllowAnonymous]` only when an action must work without login, such as `login`.
+- Do not catch unexpected errors in controllers; the global exception handler returns the `500` response and logs the error.
 - Take the current user's id from the token, never from the request body.
 
 ## Services

@@ -9,6 +9,9 @@ Status: ✅ Done · 🔲 Planned
 - Change password; a temporary password must be changed at first login
 - Account lock for 15 minutes after 5 wrong passwords
 - Rate limit of 10 requests per minute per IP on login, refresh and change password
+- Every endpoint needs a login unless it is marked as public
+- A user with a temporary password can only change the password and view their own details
+- Errors are returned in one format, without internal details
 
 ## User management ✅
 - No public registration: users are created by an Admin (or a role given `Users.Create`)
