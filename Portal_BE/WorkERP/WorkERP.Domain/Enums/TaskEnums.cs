@@ -21,6 +21,7 @@
         Bug = 1,
         Feature = 2,
         Improvement = 3,
-        Research = 4
+        Research = 4,
+        General = 5
     }
 }

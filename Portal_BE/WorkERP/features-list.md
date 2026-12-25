@@ -30,12 +30,26 @@ Status: ✅ Done · 🔲 Planned
 | Role | Default access |
 |---|---|
 | Admin | Everything |
-| Manager | All task and meeting permissions, `Users.View` |
-| Employee | `Tasks.View`, `Tasks.Create`, `Tasks.Update`, `Meetings.View` |
+| Manager | All task, meeting and project permissions, `Users.View` |
+| Employee | `Tasks.View`, `Tasks.Create`, `Tasks.Update`, `Meetings.View`, `Projects.View` |
 
-## Task management 🔲
-- Create, update, delete and filter tasks
-- Assign tasks, set priority, status and type
+## History (audit) ✅
+- Who created, last updated and deleted each user, project and task
+- Full change history with old and new values, including role and permission changes
+- Visible only with `Audit.View` (Admin by default)
+
+## Projects and tasks ✅
+- Projects to group tasks
+- Create, view, update and delete tasks with title, description, status, priority, type and due date
+- Short numbers for users, projects and tasks (`WERP-1`, project `101`)
+- Lists are returned in pages
+- One assignee per task
+- Employees see only the tasks they created or were given
+
+## Task improvements 🔲
+- Filters, search, sorting and "My Tasks"
+- Comments, activity history, subtasks, tags, attachments
+- Kanban board, reminders, recurring tasks, time tracking
 
 ## Calendar and meetings 🔲
 - Meetings with meeting links

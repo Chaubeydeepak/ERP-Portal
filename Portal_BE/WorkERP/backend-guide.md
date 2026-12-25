@@ -245,8 +245,8 @@ User -> Role -> Permissions (Tasks.Create, Tasks.ViewAll, ...)
 | Role | Access |
 |---|---|
 | Admin | Everything. It has no permission rows; the permission check always allows Admin |
-| Manager | All task and meeting permissions, plus `Users.View`. Cannot add or change users or roles |
-| Employee | `Tasks.View`, `Tasks.Create`, `Tasks.Update`, `Meetings.View` |
+| Manager | All task, meeting and project permissions, plus `Users.View`. Cannot add or change users or roles |
+| Employee | `Tasks.View`, `Tasks.Create`, `Tasks.Update`, `Meetings.View`, `Projects.View` |
 
 Two kinds of seeding:
 
@@ -347,12 +347,12 @@ No token gives `401` (who are you?). A token without the permission gives `403` 
 
 | Method and URL | Permission |
 |---|---|
-| `GET /api/users`, `GET /api/users/{id}` | `Users.View` |
+| `GET /api/users`, `GET /api/users/{number}` | `Users.View` |
 | `POST /api/users` | `Users.Create` |
-| `PUT /api/users/{id}` | `Users.Update` |
-| `POST /api/users/{id}/reset-password` | `Users.Update` |
-| `PUT /api/users/{id}/roles` | `Roles.Manage` |
-| `DELETE /api/users/{id}` | `Users.Delete` |
+| `PUT /api/users/{number}` | `Users.Update` |
+| `POST /api/users/{number}/reset-password` | `Users.Update` |
+| `PUT /api/users/{number}/roles` | `Roles.Manage` |
+| `DELETE /api/users/{number}` | `Users.Delete` |
 | `GET /api/roles`, `GET /api/roles/permissions` | `Roles.View` |
 | `PUT /api/roles/{id}/permissions` | `Roles.Manage` |
 
@@ -442,7 +442,7 @@ POST /api/auth/login
 
 ### Adding a new feature (example: tasks)
 
-The names below are an example. These files do not exist yet.
+The task feature (section 12) was built in this order.
 
 ```
 1. Domain          Entities/TaskItem.cs                     what is stored
@@ -491,7 +491,125 @@ Unable to resolve service for type 'ITaskService' while attempting to activate '
 
 The fix is the line in step 6.
 
-## 12. Change log
+## 12. Projects and tasks
+
+### Tables
+
+```
+Project --< Tasks >-- User (created by)
+                 >-- User (assignee)
+```
+
+`TaskItem` is stored in the table `Tasks`. `Number` is given by the database and shown as `WERP-1`, `WERP-2`, ...
+
+### Endpoints
+
+| Method and URL | Permission |
+|---|---|
+| `GET /api/projects`, `GET /api/projects/{number}` | `Projects.View` |
+| `POST`, `PUT`, `DELETE /api/projects` | `Projects.Manage` |
+| `GET /api/tasks`, `GET /api/tasks/{number}` | `Tasks.View` |
+| `POST /api/tasks` | `Tasks.Create` |
+| `PUT /api/tasks/{number}` | `Tasks.Update` |
+| `DELETE /api/tasks/{number}` | `Tasks.Delete` |
+
+### Rules
+
+- With `Tasks.ViewAll` you work with every task. Without it, only tasks you created or that are assigned to you; others give `404`.
+- Without `Tasks.Assign`, a new task is assigned to you and you cannot change the assignee.
+- A new task starts as `Todo`. `CompletedAt` is filled when the status becomes `Done`, and cleared if it changes again.
+- `PUT` replaces the task: send every field.
+- A project with tasks cannot be deleted.
+
+The visibility rule is in one method, `TaskService.VisibleTo`.
+
+### Values
+
+| Field | Values |
+|---|---|
+| `status` | `Todo`, `InProgress`, `Done`, `Blocked`, `Cancelled` |
+| `priority` | `Low`, `Medium`, `High`, `Critical` |
+| `type` | `Bug`, `Feature`, `Improvement`, `Research`, `General` |
+
+### Try it in Swagger
+
+Log in again first, so your token is new. Then call `POST /api/projects`:
+
+```json
+{ "name": "Office", "description": "Office work" }
+```
+
+The answer contains `number` (the first project is `101`). Then call `POST /api/tasks`:
+
+```json
+{ "title": "Prepare report", "priority": "High", "dueDate": "2027-01-05", "projectNumber": 101 }
+```
+
+### Short numbers
+
+Every user, project and task has two ids:
+
+| | Example | Used for |
+|---|---|---|
+| `Id` (GUID) | `7A76E80A-...` | Relations inside the database |
+| `Number` | `101` | URLs, requests and responses |
+
+The database gives the number automatically. Projects start at 101, users and tasks at 1. A number is never reused, and there can be gaps. Roles still use their GUID in the URL.
+
+A number is easy to guess, so it is never the protection: the permission and visibility checks are.
+
+### Paging and speed
+
+List endpoints return one page:
+
+```
+GET /api/tasks?page=2&pageSize=20
+{ "items": [ ... ], "page": 2, "pageSize": 20, "totalCount": 45 }
+```
+
+The default page size is 20 and the largest is 100. The queries use `Select`, so SQL Server returns only the columns in the response. `Number` has a unique index.
+
+## 13. Who changed what
+
+### Two levels
+
+| Level | Where | Answers |
+|---|---|---|
+| Columns on every main table | `CreatedById`, `UpdatedById`, `DeletedById` and their dates | Who created it, and who changed it last |
+| `AuditLogs` table | one row for every change | The full history, with old and new values |
+
+### How it works
+
+No service writes history. `ApplicationDbContext.SaveChanges` does it:
+
+```
+Service changes an entity and calls SaveChangesAsync
+  -> AuditTrail.Capture        finds what changed, fills the "who" columns
+  -> saves the data            new rows get their Number
+  -> saves the AuditLogs rows
+  -> commits                   one transaction: both or neither
+```
+
+The current user comes from `ICurrentUser`. The interface is in `Application`, and `API/Authorization/CurrentUser.cs` reads it from the token. At startup there is no user, so the history shows `System`.
+
+Logged: users, projects, tasks, role assignments and role permissions. Not logged: passwords, tokens and failed login counters.
+
+### Who can see it
+
+The permission `Audit.View`. Admin has it automatically. It controls the history APIs and the `createdByName` / `updatedByName` fields. On tasks, `createdByName` is visible to everyone who can see the task.
+
+| Method and URL | Returns |
+|---|---|
+| `GET /api/audit-logs` | All history, newest first, in pages |
+| `GET /api/audit-logs/projects/{number}` | History of one project |
+| `GET /api/audit-logs/tasks/{number}` | History of one task |
+| `GET /api/audit-logs/users/{number}` | History of one user |
+
+Dates in the database are in UTC. India time is UTC + 5:30.
+
+Changes made before this feature have no "who" and no history. A change made directly in SQL is not logged.
+
+## 14. Change log
 
 ### 25 December 2026
 
@@ -511,10 +629,14 @@ The fix is the line in step 6.
 | 12 | Added permission policies, user APIs and role APIs | The Admin manages users and access |
 | 13 | Updated the project documents | Keep them in step with the code |
 | 14 | Login required by default, temporary passwords blocked, global error handling | Safe even if a new endpoint has no `[Authorize]` |
+| 15 | Added projects and tasks (migration `AddProjectsAndTasks`) | First main feature |
+| 16 | Short numbers for users, projects and tasks; paged lists (migration `AddShortNumbers`) | Easier URLs and fast lists |
+| 17 | Added who-columns, audit history and `Audit.View` (migration `AddAuditTrail`) | Know who did what |
 
 ---
 
-## 13. Not built yet
+## 15. Not built yet
 
-- Task and meeting APIs
-- Task and meeting entities
+- Task filters, search and "My Tasks"
+- Comments, activity history, subtasks, tags and attachments
+- Meetings and calendar

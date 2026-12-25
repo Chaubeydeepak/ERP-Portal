@@ -26,8 +26,12 @@
 
 ## Services
 - Return a `Result` for expected failures (not found, conflict, forbidden). Do not throw exceptions for them.
+- When a user may only see some rows, put that rule in one method (see `TaskService.VisibleTo`) and use it for read, update and delete.
 - Never return an entity from the API. Map it to a `Response`.
 - Pass the `CancellationToken` to database calls.
+- URLs, requests and responses use `Number`, not the GUID `Id`.
+- List endpoints are paged with `ToPagedAsync`.
+- For reading, use `Select` to take only the needed columns.
 
 ## Validation
 - Every request with input has a FluentValidation validator.
@@ -37,6 +41,8 @@
 - Set max lengths and indexes in `ApplicationDbContext`.
 - Delete by setting `IsDeleted = true`, and add a query filter for the entity.
 - Change the schema only through migrations. Do not edit an applied migration.
+- History is written by `ApplicationDbContext`; services do not write it. Save through `SaveChangesAsync`, because `ExecuteUpdate` and raw SQL skip it.
+- A new main entity must be added to `AuditTrail` so its changes are logged.
 
 ## Security
 - Never commit passwords or keys. Use `dotnet user-secrets` locally.

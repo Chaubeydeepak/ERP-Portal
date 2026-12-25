@@ -33,7 +33,10 @@ namespace WorkERP.Infrastructure.Data.Seed
             (14, PermissionNames.MeetingsViewAll),
             (15, PermissionNames.MeetingsCreate),
             (16, PermissionNames.MeetingsUpdate),
-            (17, PermissionNames.MeetingsDelete)
+            (17, PermissionNames.MeetingsDelete),
+            (18, PermissionNames.ProjectsView),
+            (19, PermissionNames.ProjectsManage),
+            (20, PermissionNames.AuditView)
         };
 
         // Manager: everything with tasks and meetings, can see users but not manage them
@@ -50,7 +53,9 @@ namespace WorkERP.Infrastructure.Data.Seed
             PermissionNames.MeetingsViewAll,
             PermissionNames.MeetingsCreate,
             PermissionNames.MeetingsUpdate,
-            PermissionNames.MeetingsDelete
+            PermissionNames.MeetingsDelete,
+            PermissionNames.ProjectsView,
+            PermissionNames.ProjectsManage
         };
 
         private static readonly string[] EmployeePermissions =
@@ -58,7 +63,8 @@ namespace WorkERP.Infrastructure.Data.Seed
             PermissionNames.TasksView,
             PermissionNames.TasksCreate,
             PermissionNames.TasksUpdate,
-            PermissionNames.MeetingsView
+            PermissionNames.MeetingsView,
+            PermissionNames.ProjectsView
         };
 
         public static void SeedRolesAndPermissions(this ModelBuilder modelBuilder)

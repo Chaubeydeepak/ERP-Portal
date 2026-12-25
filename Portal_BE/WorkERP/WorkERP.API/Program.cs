@@ -1,7 +1,9 @@
+using System.Text.Json.Serialization;
 using System.Threading.RateLimiting;
 using Microsoft.OpenApi.Models;
 using WorkERP.API.Authorization;
 using WorkERP.Application;
+using WorkERP.Application.Interfaces;
 using WorkERP.Infrastructure;
 using WorkERP.Infrastructure.Data.Seed;
 
@@ -9,7 +11,8 @@ var builder = WebApplication.CreateBuilder(args);
 
 // Add services to the container.
 
-builder.Services.AddControllers();
+builder.Services.AddControllers()
+    .AddJsonOptions(options => options.JsonSerializerOptions.Converters.Add(new JsonStringEnumConverter()));
 // Learn more about configuring Swagger/OpenAPI at https://aka.ms/aspnetcore/swashbuckle
 builder.Services.AddEndpointsApiExplorer();
 builder.Services.AddSwaggerGen(options =>
@@ -34,6 +37,8 @@ builder.Services.AddSwaggerGen(options =>
     });
 });
 builder.Services.AddApplication();
+builder.Services.AddHttpContextAccessor();
+builder.Services.AddScoped<ICurrentUser, CurrentUser>();    // who is making the request
 builder.Services.AddInfrastructure(builder.Configuration);
 builder.Services.AddAuthorization(options =>
 {

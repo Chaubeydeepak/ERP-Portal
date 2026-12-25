@@ -10,7 +10,7 @@ A modern, modular, and scalable **Personal ERP + Work Management System** built 
 
 Yeh system mainly personal work management ke liye banaya ja raha hai jisme:
 
-- Task Management
+- ✅ Task Management with projects
 - Calendar & Meetings management
 - Role-based multi-user support
 - ✅ JWT Authentication with refresh tokens
@@ -41,7 +41,7 @@ Database pehle Local SQL Server pe chalega, baad mein **Azure SQL Database (Free
 - **WorkERP.Shared** → Common helpers & constants
 
 ## Features
-- Task Management
+- ✅ Task Management with projects
 - Calendar & Meetings
 - ✅ Role Based Access Control (RBAC) and user management
 - ✅ JWT Authentication with refresh tokens
