@@ -1,0 +1,48 @@
+# WorkERP Coding Rules
+
+## Layers
+- `Domain` references no other project. `Shared` references no other project.
+- `Application` references only `Domain` and `Shared`. It never uses `Infrastructure`.
+- When `Application` needs something technical, declare an interface in `Application/Interfaces` and implement it in `Infrastructure`.
+- Each layer registers its own classes in its `DependencyInjection.cs`.
+
+## Folders
+- One folder per feature: `Application/Features/<Feature>/` holds its models, validators, service interface and service.
+- One controller per feature in `API/Controllers`.
+
+## Naming
+- Classes, methods and properties: `PascalCase`. Parameters and local variables: `camelCase`. Private fields: `_camelCase`.
+- Interfaces start with `I`. Async methods end with `Async`.
+- Input models end with `Request`, output models end with `Response`.
+- Do not use names that .NET already has, such as `Task` or `TaskStatus`. Use `TaskItem` and `WorkTaskStatus`.
+
+## Controllers
+- No business logic. Validate, call the service, return the result.
+- Inherit from `ApiControllerBase`.
+- Protect every action with `[Authorize(Policy = PermissionNames.X)]`. An action without `[Authorize]` is open to everyone.
+- Take the current user's id from the token, never from the request body.
+
+## Services
+- Return a `Result` for expected failures (not found, conflict, forbidden). Do not throw exceptions for them.
+- Never return an entity from the API. Map it to a `Response`.
+- Pass the `CancellationToken` to database calls.
+
+## Validation
+- Every request with input has a FluentValidation validator.
+
+## Database
+- New entities inherit from `BaseEntity` (link tables do not).
+- Set max lengths and indexes in `ApplicationDbContext`.
+- Delete by setting `IsDeleted = true`, and add a query filter for the entity.
+- Change the schema only through migrations. Do not edit an applied migration.
+
+## Security
+- Never commit passwords or keys. Use `dotnet user-secrets` locally.
+- Store passwords as BCrypt hashes and refresh tokens as hashes.
+- Role and permission names come from `Shared/Constants`, never typed as text.
+
+## Git
+- Build before committing. One commit per feature or fix, with a message that says what changed.
+
+## Documents
+- Update `features-list.md`, `coding-rules.md`, `architecture.md`, `README.md` and `backend-guide.md` together with the code.

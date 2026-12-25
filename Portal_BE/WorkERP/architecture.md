@@ -61,7 +61,7 @@ Yeh layer Domain ko use karti hai lekin Infrastructure ke baare mein kuch nahi j
 Yahan Entity Framework, JWT generation, Email service, File storage etc. aate hain.
 
 **Contains:**
-- `AppDbContext` (Entity Framework)
+- `ApplicationDbContext` (Entity Framework)
 - Repositories
 - JWT Token Service
 - Email Service
@@ -98,6 +98,13 @@ Yeh layer sirf HTTP requests handle karti hai aur Application layer ke services 
 
 ## 🔗 Dependency Flow (Important)
 
+```
+API            -> Application, Infrastructure, Shared
+Infrastructure -> Application, Domain, Shared
+Application    -> Domain, Shared
+Domain         -> (nothing)
+Shared         -> (nothing)
+```
 
 
 
@@ -109,9 +116,15 @@ Yeh layer sirf HTTP requests handle karti hai aur Application layer ke services 
 
 ---
 
-## 🗂️ Recommended Folder Structure Inside Projects
+## 🗂️ Folder Structure Inside Projects
 
-**WorkERP.Domain**
+```
+WorkERP.API/             Controllers, Authorization, Program.cs, appsettings.json
+WorkERP.Application/     Interfaces, Features/Auth, Features/Users, Features/Roles
+WorkERP.Domain/          Entities, Enums
+WorkERP.Infrastructure/  Data (DbContext, Migrations, Seed), Identity
+WorkERP.Shared/          Constants, Results
+```
 
 
 ---
@@ -120,8 +133,8 @@ Yeh layer sirf HTTP requests handle karti hai aur Application layer ke services 
 
 - Task Management (CRUD + Filters + Assignment)
 - Calendar & Meetings (with Meet links)
-- Role Based Access Control (Admin can manage permissions)
-- JWT + Refresh Token Authentication
+- ✅ Role Based Access Control (Admin can manage permissions)
+- ✅ JWT + Refresh Token Authentication
 - Notifications
 - Dashboard & Reports
 - Azure SQL Database deployment (Free Tier)
@@ -145,7 +158,8 @@ Yeh layer sirf HTTP requests handle karti hai aur Application layer ke services 
 2. Open `WorkERP.sln` in Visual Studio 2022
 3. Set `WorkERP.API` as Startup Project
 4. Update connection string in `appsettings.json`
-5. Run the project
+5. Set the secrets and create the database (see `backend-guide.md`, section 6)
+6. Run the project
 
 ---
 

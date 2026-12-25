@@ -1,0 +1,416 @@
+# WorkERP Backend Guide
+
+A step-by-step explanation of what the backend contains, how the parts connect, and what has changed so far.
+
+---
+
+## 1. The five projects
+
+| Project | Job | References |
+|---|---|---|
+| `WorkERP.Domain` | The core things of the business: entities and enums | nothing |
+| `WorkERP.Shared` | Common constants and helpers (empty for now) | nothing |
+| `WorkERP.Application` | Business logic, service interfaces, DTOs (empty for now) | Domain, Shared |
+| `WorkERP.Infrastructure` | Technical work: database, later JWT and email | Domain, Application, Shared |
+| `WorkERP.API` | Entry point: controllers, `Program.cs`, settings | Application, Infrastructure, Shared |
+
+A **reference** means "this project may use the classes of that project". References point inwards, towards `Domain`. So `Domain` knows nothing about SQL Server or HTTP, and you could change the database without rewriting your business classes.
+
+The planned path of a request, once features exist:
+
+```
+Browser / Swagger
+  -> Controller            (API)
+  -> Service               (Application interface)
+  -> ApplicationDbContext  (Infrastructure)
+  -> SQL Server
+```
+
+---
+
+## 2. Which class inherits from which
+
+**Inheritance** (`class A : B`) means A gets everything B has.
+
+```
+BaseEntity (abstract)          Id, CreatedAt, UpdatedAt, IsDeleted
+ |-- User
+ |-- Role
+ |-- Permission
+ '-- RefreshToken
+
+(no base class)
+ |-- UserRole                  links a User and a Role
+ '-- RolePermission            links a Role and a Permission
+
+DbContext (from EF Core)
+ '-- ApplicationDbContext
+
+Migration (from EF Core)
+ '-- InitialCreate
+
+ControllerBase (from ASP.NET Core)
+ |-- ApiControllerBase (abstract)
+ |    |-- UsersController
+ |    '-- RolesController
+ '-- AuthController
+```
+
+- `BaseEntity` is **abstract**: you cannot create it on its own. It only holds the columns that several tables share, so you write them once.
+- `UserRole` and `RolePermission` do not use `BaseEntity`. They are link tables, and each is identified by its two IDs together.
+
+---
+
+## 3. The tables and how they relate
+
+```
+User --< UserRole >-- Role --< RolePermission >-- Permission
+ |
+ '--< RefreshToken
+```
+
+`--<` means "one to many".
+
+- One user can have many roles, and one role can belong to many users. `UserRole` holds each pair.
+- One role can have many permissions, and `RolePermission` holds each pair.
+- One user can have many refresh tokens.
+
+In C#, a property such as `public ICollection<UserRole> UserRoles` or `public User User` is a **navigation property**. It lets you move from one object to its related objects. `public Guid UserId` is the **foreign key**, the column that is really stored.
+
+---
+
+## 4. ApplicationDbContext: the bridge to the database
+
+File: `WorkERP.Infrastructure/Data/ApplicationDbContext.cs`
+
+It inherits from `DbContext`, the EF Core class that knows how to query and save.
+
+| Part | What it does |
+|---|---|
+| Constructor with `DbContextOptions` | Receives the settings (which database) and passes them to `DbContext` with `: base(options)` |
+| `DbSet<User> Users` and the others | Each one stands for a table |
+| `OnModelCreating` | Rules for the tables: keys, relations, lengths, indexes, filters |
+| `SaveChanges` / `SaveChangesAsync` overrides | Set `UpdatedAt` on every changed row before saving |
+
+Rules inside `OnModelCreating`:
+
+- **Composite key:** `UserRole` is identified by `UserId` + `RoleId`, so the same pair cannot be added twice.
+- **Max length:** for example `Email` is `nvarchar(256)`. SQL Server cannot index an `nvarchar(max)` column.
+- **Unique index:** two active users cannot have the same email. Role and permission names work the same way. Refresh tokens are always unique.
+- **Query filter:** rows with `IsDeleted = true` are hidden from queries automatically. This is called **soft delete**.
+
+Note: soft delete is only a flag that your code sets. Calling `Remove()` still deletes the row for real.
+
+---
+
+## 5. Dependency Injection (DI)
+
+### The idea
+
+A class should not create the things it needs. It asks for them in its constructor, and ASP.NET Core creates and passes them.
+
+### Where it is set up
+
+`WorkERP.Infrastructure/DependencyInjection.cs`:
+
+```csharp
+public static IServiceCollection AddInfrastructure(this IServiceCollection services, IConfiguration configuration)
+{
+    var connectionString = configuration.GetConnectionString("DefaultConnection")
+        ?? throw new InvalidOperationException("Connection string 'DefaultConnection' was not found.");
+
+    services.AddDbContext<ApplicationDbContext>(options => options.UseSqlServer(connectionString));
+
+    return services;
+}
+```
+
+- `static class` + `this IServiceCollection` makes an **extension method**, so you can write `builder.Services.AddInfrastructure(...)`.
+- `AddDbContext` tells the DI container how to build `ApplicationDbContext`.
+- Its lifetime is **scoped**: one object per HTTP request.
+
+`WorkERP.API/Program.cs` calls it with one line:
+
+```csharp
+builder.Services.AddInfrastructure(builder.Configuration);
+```
+
+### How it will be used
+
+A class asks for what it needs like this (shortened example; the real services are in section 9):
+
+```csharp
+public class UserService
+{
+    private readonly ApplicationDbContext _db;
+
+    public UserService(ApplicationDbContext db)   // DI passes it in
+    {
+        _db = db;
+    }
+}
+```
+
+---
+
+## 6. How the database gets connected
+
+1. You start the API. `launchSettings.json` sets `ASPNETCORE_ENVIRONMENT=Development`.
+2. ASP.NET Core reads `appsettings.json`, which holds the connection string. In Development it also reads `appsettings.Development.json`, if that file exists, and its values override the first.
+3. `Program.cs` calls `AddInfrastructure`, which reads `ConnectionStrings:DefaultConnection`.
+4. `UseSqlServer(connectionString)` stores it in the options of the context.
+5. The connection is opened only when a query or save actually runs. EF Core closes it afterwards.
+
+The connection string:
+
+```
+Server=.\SQLEXPRESS;Database=WorkERPDb;Trusted_Connection=True;TrustServerCertificate=True
+```
+
+| Part | Meaning |
+|---|---|
+| `Server=.\SQLEXPRESS` | `.` is this computer (same as `localhost`), `SQLEXPRESS` is the instance name |
+| `Database=WorkERPDb` | The database to use |
+| `Trusted_Connection=True` | Log in with your Windows account, so no password is stored |
+| `TrustServerCertificate=True` | Accept the local server's self-signed certificate |
+
+`appsettings.json` is pushed to GitHub, so a clone already has the connection string. The string has no password because it uses your Windows login. **Never commit a password in this file.**
+
+### Running on another computer
+
+1. Install the .NET 8 SDK and SQL Server, then clone the repository.
+2. In `WorkERP.API/appsettings.json`, change `Server` (and the login details if needed).
+3. From the folder that contains `WorkERP.sln`, run:
+
+```
+dotnet tool restore
+dotnet ef database update -p WorkERP.Infrastructure -s WorkERP.API
+```
+
+No new files are needed. The second command creates the database and its tables.
+
+4. Set the two secrets, then run the API:
+
+```
+dotnet user-secrets set "Jwt:Key" "<random text, at least 32 characters>" --project WorkERP.API
+dotnet user-secrets set "Seed:AdminPassword" "<your password>" --project WorkERP.API
+```
+
+**To see the tables** in your SQL tool: connect to `localhost\SQLEXPRESS` and set Database Name to `WorkERPDb` (not `master`).
+
+---
+
+## 7. Migrations: how C# classes became tables
+
+A **migration** is a C# file that describes a change to the database.
+
+```
+Entity classes + OnModelCreating
+  -> "migrations add"  writes the migration files
+  -> "database update" runs them on SQL Server
+  -> tables
+```
+
+Files in `WorkERP.Infrastructure/Data/Migrations/`:
+
+| File | Purpose |
+|---|---|
+| `..._InitialCreate.cs` | `Up()` applies the change, `Down()` reverses it |
+| `..._InitialCreate.Designer.cs` | Extra information used by EF Core |
+| `ApplicationDbContextModelSnapshot.cs` | The current model, used to find what changed next time |
+
+The database also has a table `__EFMigrationsHistory`, which records the migrations already applied.
+
+Commands, run from the folder that contains `WorkERP.sln`:
+
+```
+dotnet tool restore
+dotnet ef migrations add <Name> -p WorkERP.Infrastructure -s WorkERP.API -o Data/Migrations
+dotnet ef database update -p WorkERP.Infrastructure -s WorkERP.API
+```
+
+- `-p` is the project where migration files are kept.
+- `-s` is the startup project, where the settings and `Program.cs` are.
+
+---
+
+## 8. Roles, permissions and the first admin
+
+Access is checked by **permission**, not by role name:
+
+```
+User -> Role -> Permissions (Tasks.Create, Tasks.ViewAll, ...)
+```
+
+| Role | Access |
+|---|---|
+| Admin | Everything. It has no permission rows; the permission check always allows Admin |
+| Manager | All task and meeting permissions, plus `Users.View`. Cannot add or change users or roles |
+| Employee | `Tasks.View`, `Tasks.Create`, `Tasks.Update`, `Meetings.View` |
+
+Two kinds of seeding:
+
+| What | File | When it runs |
+|---|---|---|
+| Roles and permissions | `Data/Seed/RolePermissionSeed.cs` (`HasData`) | With a migration, during `database update` |
+| First admin | `Data/Seed/AdminSeeder.cs` | When the API starts and no admin exists |
+
+The admin password is never written in the project. Set it once on each computer:
+
+```
+dotnet user-secrets set "Seed:AdminPassword" "<your password>" --project WorkERP.API
+```
+
+The email is `Seed:AdminEmail` in `appsettings.json`. The password is stored only as a BCrypt hash. User secrets are read only in Development.
+
+**To change what a role can do:** edit the lists in `RolePermissionSeed.cs`, then add a migration and run `database update`. The role APIs (section 10) change it directly in the database.
+
+Also added: names of roles and permissions in `WorkERP.Shared/Constants`, and the column `MustChangePassword` on `Users`.
+
+---
+
+## 9. Login and tokens
+
+### Two tokens
+
+| Token | Lives | Purpose | Stored in database |
+|---|---|---|---|
+| Access token (JWT) | 15 minutes | Sent with every request. Holds your id, email, roles and permissions | No |
+| Refresh token | 7 days | Gets a new pair of tokens without the password | Only its SHA-256 hash |
+
+The access token is signed with `Jwt:Key`. Anyone can read what is inside it, but nobody can change it without the key. So never put secrets in it.
+
+### Endpoints
+
+| Method and URL | Needs access token | What it does |
+|---|---|---|
+| `POST /api/auth/login` | No | Email and password in, two tokens out |
+| `POST /api/auth/refresh` | No | Refresh token in, new pair out. The old one stops working |
+| `POST /api/auth/logout` | No | Cancels the refresh token. The access token still works until it expires |
+| `POST /api/auth/change-password` | Yes | Changes the password and logs out other sessions |
+| `GET /api/auth/me` | Yes | Shows what is inside your token |
+
+### What happens during login
+
+```
+AuthController.Login
+  -> LoginRequestValidator        checks the input
+  -> AuthService.LoginAsync       (Application)
+       -> IApplicationDbContext   finds the user
+       -> IPasswordHasher         compares with the BCrypt hash
+       -> ITokenService           creates both tokens
+       -> saves the refresh token hash
+  <- AuthResponse
+```
+
+### Why the interfaces
+
+`AuthService` lives in `Application`, which cannot see `Infrastructure`. So `Application` declares what it needs (`IApplicationDbContext`, `IPasswordHasher`, `ITokenService`) and `Infrastructure` provides it. DI joins them:
+
+| Asked for | Given | Lifetime |
+|---|---|---|
+| `IAuthService` | `AuthService` | scoped |
+| `IApplicationDbContext` | `ApplicationDbContext` | scoped |
+| `IPasswordHasher` | `PasswordHasher` | singleton (one for the whole app) |
+| `ITokenService` | `TokenService` | singleton |
+
+Each of these classes **implements** its interface, written the same way as inheritance: `class AuthService : IAuthService`.
+
+### Protection
+
+- 5 wrong passwords lock the account for 15 minutes.
+- At most 10 login, refresh or change-password requests per minute from one IP address.
+- A refresh token that is used twice cancels all of that user's sessions.
+- While `MustChangePassword` is true, the token carries no roles or permissions.
+- `[Authorize]` on a controller action means a valid access token is required. An action without it is open.
+
+### Try it in Swagger
+
+1. Run the API with the `http` profile. Swagger opens at `http://localhost:5083/swagger`.
+2. Call `login` with your admin email and password.
+3. Copy `accessToken`, click **Authorize** and paste it (without the word Bearer).
+4. Call `me`.
+
+## 10. Permission check and admin APIs
+
+### How a permission is checked
+
+```
+[Authorize(Policy = PermissionNames.UsersCreate)]
+  -> the policy "Users.Create" (API/Authorization/PermissionPolicies.cs)
+  -> passes if the token has role Admin, or a permission claim "Users.Create"
+```
+
+No token gives `401` (who are you?). A token without the permission gives `403` (not allowed).
+
+### Endpoints
+
+| Method and URL | Permission |
+|---|---|
+| `GET /api/users`, `GET /api/users/{id}` | `Users.View` |
+| `POST /api/users` | `Users.Create` |
+| `PUT /api/users/{id}` | `Users.Update` |
+| `POST /api/users/{id}/reset-password` | `Users.Update` |
+| `PUT /api/users/{id}/roles` | `Roles.Manage` |
+| `DELETE /api/users/{id}` | `Users.Delete` |
+| `GET /api/roles`, `GET /api/roles/permissions` | `Roles.View` |
+| `PUT /api/roles/{id}/permissions` | `Roles.Manage` |
+
+### Safety rules
+
+- Only an Admin can create, change or delete an Admin account, or give the Admin role.
+- You cannot delete or deactivate yourself.
+- The last active Admin cannot be removed.
+- The Admin role cannot be edited.
+
+### When a change takes effect
+
+Permissions are inside the access token, so a change applies when the user gets a new token. After a role permission change, a delete or a deactivation, an old access token keeps working for up to 15 minutes.
+
+### Result
+
+A service returns a `Result` (`Shared/Results`) instead of throwing. `ApiControllerBase.ToProblem` turns it into `400`, `403`, `404` or `409`.
+
+### Note about seed data
+
+The API changes role permissions in the database, while `RolePermissionSeed.cs` holds only the starting values. If you later add a link in the seed file that was already added through the API, the migration fails with a duplicate key.
+
+### Try it in Swagger
+
+1. Log in as Admin and click **Authorize**.
+2. `POST /api/users` with:
+
+```json
+{ "fullName": "Test Manager", "email": "manager@workerp.local", "temporaryPassword": "Temp-Pass-123", "roles": ["Manager"] }
+```
+
+3. Log in as that user, call `change-password`, then authorize with the new access token.
+4. `GET /api/users` works, `POST /api/users` gives `403`.
+
+## 11. Change log
+
+### 25 December 2026
+
+| # | Change | Why |
+|---|---|---|
+| 1 | Kept a single git repository (`ERP-Portal`) and restored the code on GitHub | There were two repositories, and the latest commit on GitHub had removed the code |
+| 2 | Renamed `TaskStatus` to `WorkTaskStatus` | .NET already has a `TaskStatus`, which causes an "ambiguous reference" error |
+| 3 | Renamed the projects to `WorkERP.Application` and `WorkERP.Infrastructure` | To match the documents and namespaces |
+| 4 | Removed `Extensions.FluentValidation.Br`, updated FluentValidation to 12.2.0 | The removed package was for Brazilian validations |
+| 5 | Added lengths, unique indexes, query filters and automatic `UpdatedAt` | Correct and safe data |
+| 6 | Added `DependencyInjection.cs` and called it in `Program.cs` | Register the database context |
+| 7 | Added the connection string to `appsettings.json` | Tell the app which database to use, and work after a clone |
+| 8 | Installed the `dotnet-ef` tool (`.config/dotnet-tools.json`) | To run migration commands |
+| 9 | Created and applied `InitialCreate` | Create the database and tables |
+| 10 | Added roles, permissions and the first admin seeder (migration `SeedRolesAndPermissions`) | Needed before login |
+| 11 | Added login, JWT, refresh tokens, logout, password change and lockout (migration `AddLoginLockout`) | Only known users can use the API |
+| 12 | Added permission policies, user APIs and role APIs | The Admin manages users and access |
+| 13 | Updated the project documents | Keep them in step with the code |
+
+---
+
+## 12. Not built yet
+
+- Task and meeting APIs
+- Task and meeting entities
+- Error-handling middleware

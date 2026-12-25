@@ -1,9 +1,11 @@
 ﻿using Microsoft.EntityFrameworkCore;
+using WorkERP.Application.Interfaces;
 using WorkERP.Domain.Entities;
+using WorkERP.Infrastructure.Data.Seed;
 
 namespace WorkERP.Infrastructure.Data
 {
-    public class ApplicationDbContext : DbContext
+    public class ApplicationDbContext : DbContext, IApplicationDbContext
     {
         public ApplicationDbContext(DbContextOptions<ApplicationDbContext> options)
             : base(options)
@@ -78,6 +80,7 @@ namespace WorkERP.Infrastructure.Data
             {
                 entity.Property(t => t.Token).HasMaxLength(256);
                 entity.HasIndex(t => t.Token).IsUnique();
+                entity.Property(t => t.IsRevoked).IsConcurrencyToken();    // one token cannot be used twice at once
             });
 
             // Soft delete filters (global)
@@ -87,6 +90,8 @@ namespace WorkERP.Infrastructure.Data
             modelBuilder.Entity<RefreshToken>().HasQueryFilter(t => !t.IsDeleted && !t.User.IsDeleted);
             modelBuilder.Entity<UserRole>().HasQueryFilter(ur => !ur.User.IsDeleted && !ur.Role.IsDeleted);
             modelBuilder.Entity<RolePermission>().HasQueryFilter(rp => !rp.Role.IsDeleted && !rp.Permission.IsDeleted);
+
+            modelBuilder.SeedRolesAndPermissions();
         }
 
         public override int SaveChanges(bool acceptAllChangesOnSuccess)

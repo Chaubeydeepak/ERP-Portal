@@ -13,7 +13,7 @@ Yeh system mainly personal work management ke liye banaya ja raha hai jisme:
 - Task Management
 - Calendar & Meetings management
 - Role-based multi-user support
-- JWT Authentication
+- ✅ JWT Authentication with refresh tokens
 - Future mein React frontend
 
 Database pehle Local SQL Server pe chalega, baad mein **Azure SQL Database (Free Tier)** pe deploy hoga.
@@ -37,11 +37,17 @@ Database pehle Local SQL Server pe chalega, baad mein **Azure SQL Database (Free
 - **WorkERP.API** → Controllers, Middleware, Entry point
 - **WorkERP.Application** → Business Logic, Services, DTOs
 - **WorkERP.Domain** → Entities, Enums
-- **WorkERP.Infrastructure** → EF Core, Repositories, JWT, External services
+- **WorkERP.Infrastructure** → EF Core, JWT, password hashing, seed data
 - **WorkERP.Shared** → Common helpers & constants
 
 ## Features
 - Task Management
 - Calendar & Meetings
-- Role Based Access Control (RBAC)
-- JWT Authentication
+- ✅ Role Based Access Control (RBAC) and user management
+- ✅ JWT Authentication with refresh tokens
+
+## Documents
+- [Backend guide](backend-guide.md): how everything works, and how to run it on a new computer
+- [Features list](features-list.md)
+- [Coding rules](coding-rules.md)
+- [Architecture](architecture.md)

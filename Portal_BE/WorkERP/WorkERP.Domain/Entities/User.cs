@@ -7,6 +7,9 @@
         public string PasswordHash { get; set; } = string.Empty;
         public string? PhoneNumber { get; set; }
         public bool IsActive { get; set; } = true;
+        public bool MustChangePassword { get; set; } = false;    // true for temporary passwords
+        public int FailedLoginCount { get; set; }
+        public DateTime? LockoutEndsAt { get; set; }
 
         // Navigation
         public ICollection<UserRole> UserRoles { get; set; } = new List<UserRole>();
