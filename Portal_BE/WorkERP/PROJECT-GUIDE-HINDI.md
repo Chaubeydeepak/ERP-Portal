@@ -194,7 +194,7 @@ Kisi bhi step par gadbad ho to wahin se error wapas jata hai.
 | **DTO** (`Request` / `Response`) | Data ka wo shape jo andar aata ya bahar jata hai |
 | **Dependency Injection** | Class ko jo chahiye wo khud nahi banati; ASP.NET banakar deta hai |
 | **Access token (JWT)** | Login ke baad milne wala pass, 15 minute valid |
-| **Refresh token** | Bina password ke naya pass lene ke liye, 7 din valid |
+| **Refresh token** | Bina password ke naya pass lene ke liye, 7 din valid. Browser mein `HttpOnly` cookie mein rehta hai, jise JavaScript padh nahi sakti |
 | **Hash** | Password ko aise code mein badalna jise wapas password nahi bana sakte |
 | **Permission** | Ek chhota haq, jaise `Tasks.Create` |
 | **Migration** | Database mein badlav ka code |

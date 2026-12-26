@@ -10,7 +10,7 @@ namespace WorkERP.Application.Features.Users
             RuleFor(x => x.Email).NotEmpty().EmailAddress().MaximumLength(256);
             RuleFor(x => x.PhoneNumber).MaximumLength(20);
             RuleFor(x => x.TemporaryPassword).NotEmpty().MinimumLength(8).MaximumLength(72);
-            RuleFor(x => x.Roles).NotEmpty();
+            RuleFor(x => x.Roles).Must(roles => roles is { Count: 1 }).WithMessage("Choose exactly one role.");
         }
     }
 
@@ -27,7 +27,7 @@ namespace WorkERP.Application.Features.Users
     {
         public SetUserRolesRequestValidator()
         {
-            RuleFor(x => x.Roles).NotEmpty();
+            RuleFor(x => x.Roles).Must(roles => roles is { Count: 1 }).WithMessage("Choose exactly one role.");
         }
     }
 

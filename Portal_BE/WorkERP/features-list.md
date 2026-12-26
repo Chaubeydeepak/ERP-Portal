@@ -8,7 +8,8 @@ Status: ✅ Done · 🔲 Planned
 - Logout
 - Change password; a temporary password must be changed at first login
 - Account lock for 15 minutes after 5 wrong passwords
-- Rate limit of 10 requests per minute per IP on login, refresh and change password
+- Rate limit per minute per IP: 10 for login and change password, 60 for refresh
+- Refresh token kept in an HttpOnly, Secure, SameSite=Strict cookie
 - Every endpoint needs a login unless it is marked as public
 - A user with a temporary password can only change the password and view their own details
 - Errors are returned in one format, without internal details
@@ -16,7 +17,7 @@ Status: ✅ Done · 🔲 Planned
 ## User management ✅
 - No public registration: users are created by an Admin (or a role given `Users.Create`)
 - List, view, create and update users; activate or deactivate
-- Assign roles
+- Assign one role to each user
 - Reset a password
 - Delete (soft delete)
 - The last active Admin cannot be removed
@@ -65,7 +66,12 @@ Status: ✅ Done · 🔲 Planned
 
 ## React frontend (in progress)
 - ✅ Project setup, layout, wrapper API (`/gw`)
-- 🔲 Login, dashboard, tasks, projects, users, roles, history
+- ✅ Login, logout, change password, forced change of a temporary password
+- ✅ Protected pages; the access token is renewed automatically
+- ✅ Dashboard: my task counts and lists (open, overdue, today, next 7 days, no date) with paging
+- ✅ Layout that also works on a phone
+- ✅ Users screen: create, edit, role, reset password, activate/deactivate, delete
+- 🔲 Projects, task create/edit/assign, role permissions, history
 
 ## Later 🔲
 - In-app notifications

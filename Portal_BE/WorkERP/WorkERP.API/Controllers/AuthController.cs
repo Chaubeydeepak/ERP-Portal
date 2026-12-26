@@ -33,32 +33,37 @@ namespace WorkERP.API.Controllers
             // The same message for every failure, so nobody can find out which emails exist
             return response is null
                 ? Problem(statusCode: 401, title: "Invalid email or password, or the account is temporarily locked.")
-                : Ok(response);
+                : Session(response);
         }
 
+        // No body: the refresh token comes from the cookie
         [AllowAnonymous]
         [HttpPost("refresh")]
-        [EnableRateLimiting("auth")]
-        public async Task<IActionResult> Refresh(RefreshTokenRequest request, [FromServices] IValidator<RefreshTokenRequest> validator, CancellationToken cancellationToken)
+        [EnableRateLimiting("refresh")]
+        public async Task<IActionResult> Refresh(CancellationToken cancellationToken)
         {
-            var validation = await validator.ValidateAsync(request, cancellationToken);
-            if (!validation.IsValid) return BadRequest(new ValidationProblemDetails(validation.ToDictionary()));
+            var token = RefreshTokenCookie.Read(Request);
+            var response = token is null
+                ? null
+                : await _authService.RefreshAsync(new RefreshTokenRequest(token), cancellationToken);
 
-            var response = await _authService.RefreshAsync(request, cancellationToken);
+            if (response is null)
+            {
+                RefreshTokenCookie.Delete(Response);
+                return Problem(statusCode: 401, title: "Please log in again.");
+            }
 
-            return response is null
-                ? Problem(statusCode: 401, title: "Invalid refresh token. Please log in again.")
-                : Ok(response);
+            return Session(response);
         }
 
         [AllowAnonymous]
         [HttpPost("logout")]
-        public async Task<IActionResult> Logout(RefreshTokenRequest request, [FromServices] IValidator<RefreshTokenRequest> validator, CancellationToken cancellationToken)
+        public async Task<IActionResult> Logout(CancellationToken cancellationToken)
         {
-            var validation = await validator.ValidateAsync(request, cancellationToken);
-            if (!validation.IsValid) return BadRequest(new ValidationProblemDetails(validation.ToDictionary()));
+            var token = RefreshTokenCookie.Read(Request);
+            if (token is not null) await _authService.LogoutAsync(new RefreshTokenRequest(token), cancellationToken);
 
-            await _authService.LogoutAsync(request, cancellationToken);
+            RefreshTokenCookie.Delete(Response);
             return NoContent();
         }
 
@@ -76,7 +81,14 @@ namespace WorkERP.API.Controllers
 
             return response is null
                 ? Problem(statusCode: 400, title: "The current password is wrong, or the account is temporarily locked.")
-                : Ok(response);
+                : Session(response);
+        }
+
+        // Puts the refresh token in the cookie and the rest in the body
+        private OkObjectResult Session(AuthResponse response)
+        {
+            RefreshTokenCookie.Write(Response, response.RefreshToken, response.RefreshTokenExpiresAt);
+            return Ok(new SessionResponse(response.AccessToken, response.AccessTokenExpiresAt, response.MustChangePassword));
         }
 
         // Shows what is inside your access token

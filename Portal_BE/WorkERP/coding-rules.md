@@ -47,6 +47,10 @@
 - History is written by `ApplicationDbContext`; services do not write it. Save through `SaveChangesAsync`, because `ExecuteUpdate` and raw SQL skip it.
 - A new main entity must be added to `AuditTrail` so its changes are logged.
 
+## Query parameters
+- Never give a `[FromQuery]` object the same name as one of its query keys (`page`): binding then fails silently. Use `paging`.
+- Test paging with page 2, not only page 1.
+
 ## Security
 - Never commit passwords or keys. Use `dotnet user-secrets` locally.
 - Send mail only through the outbox (`IAccountEmails`), never directly inside a request. Do not log mail bodies.
@@ -67,4 +71,10 @@
 - All requests go through `api/client.ts` and use the `/gw` names from `gateway.ts`.
 - Split a file when it grows beyond about 150 lines.
 - Do not create empty folders in advance.
+- Keep the access token in memory only. Never put a token in `localStorage` or `sessionStorage`.
+- Refresh tokens only through `refreshSession()` in `api/session.ts`: two refresh calls at once end every session.
+- Change data with `useMutation` and then invalidate the related query key.
+- Side panels use `components/Drawer.tsx`; buttons use `components/Button.tsx` (set `type="submit"` in forms).
+- Check forms with a zod schema (`schemas.ts`) matching the backend validator.
+- Hiding a page or button is for comfort; the backend must always check the permission.
 - Values starting with `VITE_` are visible in the browser: never put secrets in them.

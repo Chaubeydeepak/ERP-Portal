@@ -284,9 +284,9 @@ The access token is signed with `Jwt:Key`. Anyone can read what is inside it, bu
 
 | Method and URL | Needs access token | What it does |
 |---|---|---|
-| `POST /api/auth/login` | No | Email and password in, two tokens out |
-| `POST /api/auth/refresh` | No | Refresh token in, new pair out. The old one stops working |
-| `POST /api/auth/logout` | No | Cancels the refresh token. The access token still works until it expires |
+| `POST /api/auth/login` | No | Email and password in. Access token in the body, refresh token in a cookie |
+| `POST /api/auth/refresh` | No | No body: reads the cookie and returns a new pair. The old refresh token stops working |
+| `POST /api/auth/logout` | No | Cancels the refresh token and deletes the cookie. The access token still works until it expires |
 | `POST /api/auth/change-password` | Yes | Changes the password and logs out other sessions |
 | `GET /api/auth/me` | Yes | Shows what is inside your token |
 
@@ -301,7 +301,21 @@ AuthController.Login
        -> ITokenService           creates both tokens
        -> saves the refresh token hash
   <- AuthResponse
+  -> AuthController               puts the refresh token in the cookie
+  <- SessionResponse              access token only
 ```
+
+### The refresh token cookie
+
+The cookie `workerp_refresh` is written in `Authorization/RefreshTokenCookie.cs`.
+
+| Setting | Effect |
+|---|---|
+| `HttpOnly` | JavaScript cannot read it, so an injected script cannot steal it |
+| `Secure` | Sent only over HTTPS (browsers also allow `http://localhost`) |
+| `SameSite=Strict` | Not sent with requests that start on another site (protects against CSRF) |
+
+The frontend and the API must be reached through the same address (the `/gw` proxy). Behind a proxy the real client IP arrives in `X-Forwarded-For`; by default it is trusted only from a proxy on the same computer. A proxy on another machine must be added to `ForwardedHeadersOptions.KnownProxies`, or all users share one rate limit.
 
 ### Why the interfaces
 
@@ -319,7 +333,7 @@ Each of these classes **implements** its interface, written the same way as inhe
 ### Protection
 
 - 5 wrong passwords lock the account for 15 minutes.
-- At most 10 login, refresh or change-password requests per minute from one IP address.
+- Per IP address and per minute: at most 10 login or change-password requests, and 60 refresh requests (every page reload is one refresh).
 - A refresh token that is used twice cancels all of that user's sessions.
 - While `MustChangePassword` is true, the token carries no roles or permissions.
 - Every action needs a valid access token unless it has `[AllowAnonymous]` (see section 10).
@@ -727,6 +741,17 @@ After 5 failures a mail is given up. Reset the user's password to send a new one
 | 17 | Added who-columns, audit history and `Audit.View` (migration `AddAuditTrail`) | Know who did what |
 | 18 | Task filters, search, sorting and My Tasks | Find work quickly |
 | 19 | Account mails through an outbox (migration `AddEmailOutbox`) | Users get their login details |
+
+### 26 December 2026
+
+| # | Change | Why |
+|---|---|---|
+| 20 | Refresh token moved to an HttpOnly cookie; `refresh` and `logout` take no body; separate refresh rate limit; `X-Forwarded-For` | Safe login from the React app |
+| 21 | React login, forced password change, automatic token refresh and protected pages | Frontend step 2 |
+| 22 | Fixed paging: the controller parameter `page` is now `paging` | With `?page=2` the API always returned page 1 |
+| 23 | Dashboard with task counts, lists and a responsive layout | Frontend step 3 |
+| 24 | Users screen with role assignment | Frontend step 4 |
+| 25 | One role per user (validators and UI); wider sidebar | Simpler to understand and manage |
 
 ---
 

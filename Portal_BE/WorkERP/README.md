@@ -28,7 +28,7 @@ Database pehle Local SQL Server pe chalega, baad mein **Azure SQL Database (Free
 | ORM            | Entity Framework Core 8             |
 | Authentication | JWT Bearer Token + Refresh Token    |
 | Database       | SQL Server → Azure SQL Database     |
-| Frontend       | React (coming soon)                 |
+| Frontend       | React + TypeScript (in progress)    |
 | Architecture   | Clean Architecture (Modular)        |
 
 ---
@@ -48,6 +48,7 @@ Database pehle Local SQL Server pe chalega, baad mein **Azure SQL Database (Free
 
 ## Documents
 - [Project guide (Hindi + English)](PROJECT-GUIDE-HINDI.md): the project explained for beginners
+- [Backend learning module](LEARNING-NOTES.md): every concept used, why, and interview answers
 - [Backend guide](backend-guide.md): how everything works, and how to run it on a new computer
 - [Features list](features-list.md)
 - [Coding rules](coding-rules.md)

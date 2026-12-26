@@ -16,6 +16,7 @@ export default defineConfig(({ mode }) => {
         '/gw': {
           target: env.BACKEND_URL || 'https://localhost:7071',
           changeOrigin: true,
+          xfwd: true, // tell the backend the real IP address of the browser
           secure: false, // accept the local development certificate
           rewrite: toBackendPath,
         },

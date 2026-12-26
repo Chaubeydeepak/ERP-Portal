@@ -18,8 +18,8 @@ namespace WorkERP.API.Controllers
 
         [HttpGet]
         [Authorize(Policy = PermissionNames.ProjectsView)]
-        public async Task<IActionResult> GetAll([FromQuery] PageQuery page, CancellationToken cancellationToken) =>
-            Ok(await _projectService.GetAllAsync(page, cancellationToken));
+        public async Task<IActionResult> GetAll([FromQuery] PageQuery paging, CancellationToken cancellationToken) =>
+            Ok(await _projectService.GetAllAsync(paging, cancellationToken));
 
         [HttpGet("{number:int}")]
         [Authorize(Policy = PermissionNames.ProjectsView)]

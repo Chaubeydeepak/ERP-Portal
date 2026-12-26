@@ -11,14 +11,6 @@ namespace WorkERP.Application.Features.Auth
         }
     }
 
-    public class RefreshTokenRequestValidator : AbstractValidator<RefreshTokenRequest>
-    {
-        public RefreshTokenRequestValidator()
-        {
-            RuleFor(x => x.RefreshToken).NotEmpty().MaximumLength(200);
-        }
-    }
-
     public class ChangePasswordRequestValidator : AbstractValidator<ChangePasswordRequest>
     {
         public ChangePasswordRequestValidator()

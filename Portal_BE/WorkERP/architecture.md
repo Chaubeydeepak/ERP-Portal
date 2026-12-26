@@ -169,3 +169,9 @@ WorkERP.Shared/          Constants, Results, Helpers
 ## Frontend
 
 The React app is in `Portal_FE/`. The browser calls `/gw/...`; the proxy (Vite in development, nginx after deployment) sends it to `/api/...`. The list is in `Portal_FE/gateway.ts`.
+
+### Login in the browser
+
+- The access token is held in memory; the refresh token is in an HttpOnly cookie set by the API.
+- `api/client.ts` adds the access token, and after a `401` refreshes once and repeats the request.
+- `features/auth/AuthProvider.tsx` holds the login state; `RequireAuth` protects the pages.

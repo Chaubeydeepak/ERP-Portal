@@ -286,7 +286,10 @@ Portal_FE/
     components/         shared components
     layouts/            page ka frame
     features/
-      dashboard/        api.ts, components/, pages/
+      auth/             api.ts, AuthProvider.tsx, schemas.ts, components/, pages/
+      tasks/            api.ts, queries.ts, types.ts, components/
+      users/            api.ts, queries.ts, schemas.ts, components/, pages/
+      dashboard/        components/, pages/, views.ts
 ```
 
 **Interview mein bolo:** "Feature-based structure use kiya hai. Ek feature ka API, components aur pages saath rehte hain, to project bada hone par bhi code dhoondhna aasaan hai. Isko **separation of concerns** aur **high cohesion** kehte hain."
@@ -333,3 +336,169 @@ Promise future result hai; `async/await` usse seedhe code jaisa likhne ka tareek
 3. Browser: `http://localhost:5173`
 
 Backend `http` wale port par request bhejne se `https` par redirect karta hai, aur proxy ke peeche wo redirect browser mein fail hota hai. Isliye proxy ka default `https://localhost:7071` hai.
+
+---
+
+## 16. Step 2: Login
+
+### Do token
+
+| Token | Kahan rehta hai | Life |
+|---|---|---|
+| **Access token (JWT)** | JavaScript ki **memory** mein (ek variable) | 15 minute |
+| **Refresh token** | **HttpOnly cookie** mein | 7 din |
+
+- `localStorage` isliye nahi: koi bhi script usse padh sakti hai (**XSS** mein token chori).
+- `HttpOnly`: JavaScript cookie padh nahi sakti. `Secure`: sirf HTTPS (localhost allowed). `SameSite=Strict`: dusri site se shuru hui request ke saath cookie nahi jati (**CSRF** se bachav).
+- XSS phir bhi khatra hai: script token chura na sake, par page khula ho to aapke naam se request bhej sakti hai.
+
+**Interview mein bolo:** "Access token memory mein rakhta hoon aur refresh token HttpOnly, Secure, SameSite cookie mein. Page reload par app `/refresh` call karke session wapas le aata hai."
+
+### Flow
+
+```
+App khula      -> POST /session/refresh (cookie apne aap jati hai)
+                    mila  -> GET /session/me -> dashboard
+                    401   -> login page
+Har request    -> interceptor "Authorization: Bearer ..." lagata hai
+401 aaya       -> ek baar refresh -> wahi request dobara -> fail ho to login page
+Sign out       -> server token cancel + cookie delete -> cache clear
+```
+
+### Single-flight refresh (achha interview point)
+
+Backend har refresh par purana token band karke naya deta hai (**rotation**). Purana token dobara aaye to chori samajh kar **saare sessions band** kar deta hai. Isliye do refresh ek saath nahi chalne chahiye:
+
+- Ek tab mein: sab ek hi **promise** ka wait karte hain (`pendingRefresh`).
+- Kai tabs mein: browser ka **Web Locks API** (`navigator.locks`), ek time par ek tab.
+
+### React ki nayi cheezein
+
+| Cheez | Kaam | File |
+|---|---|---|
+| **Context** | Login state poori app ko dena, bina prop drilling | `AuthContext.ts`, `AuthProvider.tsx` |
+| **Custom hook** | `useAuth()` se koi bhi component user pooch sakta hai | `useAuth.ts` |
+| **useEffect** | App khulte hi session wapas lana | `AuthProvider.tsx` |
+| **useCallback / useMemo** | Function aur value har render par naye na banein | `AuthProvider.tsx` |
+| **Protected route** | Login nahi to `/login` par bhejna | `RequireAuth.tsx` |
+| **react-hook-form** | Form ki value aur errors sambhalna, kam re-render | `LoginForm.tsx` |
+| **zod** | Form ke rules; usi se TypeScript type banta hai (`z.infer`) | `schemas.ts` |
+| **Axios interceptor** | Har request/response ke beech ka common code | `api/client.ts` |
+
+### Sawal jawab
+
+**Q. Protected route se app secure ho gayi?**
+Nahi. Wo sirf UX hai; browser ka code koi bhi badal sakta hai. Asli check backend par `[Authorize]` aur permissions karte hain.
+
+**Q. 401 aur 403 mein farak?**
+401: pehchaan nahi hui (token nahi ya expire). 403: pehchaan hui par ijazat nahi.
+
+**Q. Client aur server dono par validation kyu?**
+Client par user ko turant batane ke liye, server par security ke liye.
+
+**Q. Infinite refresh loop kaise rokte ho?**
+Request par `retried` flag, aur refresh call alag plain Axios se jati hai jisme interceptor nahi hai.
+
+**Q. Logout par `queryClient.clear()` kyu?**
+Taaki agle user ko pichle user ka cached data na dikhe.
+
+---
+
+## 17. Step 3: Layout aur Dashboard
+
+### Screen ka dhancha
+
+```
+AppLayout
+  Sidebar            menu (chhoti screen par button se khulta hai)
+  TopBar             naam, role, sign out
+  <Outlet />         current page
+DashboardPage
+  SummaryTiles -> StatTile x 5      ginti (GET /work-items/my/summary)
+  MyTasksCard  -> TaskTable         list  (GET /work-items/my?view=&page=)
+               -> Pagination
+```
+
+### Nayi concepts
+
+| Concept | Matlab | File |
+|---|---|---|
+| **useQuery** | Server se data + loading, error, cache | `features/tasks/queries.ts` |
+| **Query key** | Cache ka naam: `['tasks','my',view,page]`; key badli to naya data | same |
+| **placeholderData: keepPreviousData** | Page badalte waqt purana page dikhta rahe, screen na jhapke | same |
+| **URL state** (`useSearchParams`) | Chuna view `?view=overdue` mein; reload, Back aur link share chalte hain | `DashboardPage.tsx` |
+| **Lifting state up** | Tiles aur list dono ko view chahiye, to state parent mein | `DashboardPage.tsx` |
+| **key se reset** | `key={view}` badalte hi component naya, page number 1 | `DashboardPage.tsx` |
+| **Responsive design** | Tailwind `md:`, `xl:` = us width se upar ye style | `Sidebar.tsx` |
+| **Accessibility** | `aria-pressed`, `aria-label`, `role="alert"`; warning mein rang ke saath sign aur text | `StatTile.tsx` |
+
+### Server state vs client state
+
+| | Kahan | Example |
+|---|---|---|
+| **Server state** | TanStack Query | tasks, summary |
+| **URL state** | address bar | chuna view |
+| **UI state** | `useState` | menu khula hai, page number |
+| **Global state** | Context | logged-in user |
+
+**Interview mein bolo:** "Server data TanStack Query mein rakhta hoon, use Redux ya useState mein copy nahi karta. Jo filter share ya reload par bachna chahiye wo URL mein rakhta hoon."
+
+### Sawal jawab
+
+**Q. Loading, error aur empty state kyu?**
+Teeno alag situation hain; khali screen se user ko pata nahi chalta kya hua.
+
+**Q. Server-side pagination kyu?**
+Hazaron rows browser tak lana slow hai; database se sirf ek page aata hai.
+
+**Q. Date "2026-12-31" ko `new Date(text)` se kyu nahi banaya?**
+Wo use UTC manta hai, aur kuch time zones mein ek din pehle dikh sakta hai.
+
+### Ek asli bug ki kahani (interview mein kaam aayegi)
+
+`?page=2` bhejne par bhi page 1 aata tha. Controller mein parameter ka naam `page` tha aur query string mein bhi `page`, to **model binding** ne `page.Page` dhoondha aur kuch na milne par default laga diya. Parameter ka naam `paging` karne se theek hua. Sabak: paging ko **page 2** ke saath test karo, sirf page 1 se nahi.
+
+---
+
+## 18. Step 4: Users screen
+
+### Flow
+
+```
+UsersPage
+  UsersTable            list (GET /people?page=)
+  Drawer "New user"     CreateUserForm  -> CredentialsNotice
+  Drawer "<name>"       ManageUser: details, role, password, delete
+```
+
+### Nayi concepts
+
+| Concept | Matlab | File |
+|---|---|---|
+| **useMutation** | Data badalne wali call; `isPending`, `error`, `isSuccess` | `features/users/queries.ts` |
+| **invalidateQueries** | Badlav ke baad purana cache "stale", list dobara load | same |
+| **Custom hook** | Saajha logic ek jagah: `useUserMutation` | same |
+| **Native `<dialog>`** | `showModal()` focus andar rakhta hai, Esc se band | `components/Drawer.tsx` |
+| **useRef** | DOM element tak pahunchna, bina re-render | same |
+| **useEffect cleanup** | Component hatne par `dialog.close()` | same |
+| **Variant prop** | Ek `Button`, teen roop: primary, secondary, danger | `components/Button.tsx` |
+| **Composition** | `Drawer` ko pata nahi andar kya hai; `children` aata hai | `UsersPage.tsx` |
+| **Derived state** | Chune user ka sirf number rakha; object list se nikalta hai | `UsersPage.tsx` |
+| **crypto.getRandomValues** | Password ke liye secure random (`Math.random` nahi) | `password.ts` |
+
+### Sawal jawab
+
+**Q. useQuery aur useMutation mein farak?**
+`useQuery` data padhta hai, apne aap chalta hai aur cache karta hai. `useMutation` data badalta hai, `mutate()` bulane par chalta hai.
+
+**Q. Save ke baad list kaise update hoti hai?**
+`invalidateQueries({ queryKey: ['users'] })`; us key se shuru hone wali saari queries dobara chalti hain.
+
+**Q. Selected user ka poora object state mein kyu nahi rakha?**
+Wo purana ho jata. Sirf number rakho, baaki list se nikalo (**single source of truth**).
+
+**Q. Button chhupa diya to security ho gayi?**
+Nahi. Backend har request par permission aur "Admin ko sirf Admin" wala rule dobara check karta hai.
+
+**Q. `<div>` ke bajaye `<dialog>` kyu?**
+Keyboard aur screen reader ke liye focus, Esc aur backdrop browser khud sambhalta hai.

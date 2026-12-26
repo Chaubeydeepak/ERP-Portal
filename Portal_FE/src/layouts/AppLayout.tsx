@@ -1,28 +1,24 @@
-import { NavLink, Outlet } from 'react-router'
+import { useState } from 'react'
+import { Outlet } from 'react-router'
+import { Sidebar } from './Sidebar.tsx'
+import { TopBar } from './TopBar.tsx'
 
-// The frame around every page: sidebar on the left, the page on the right
+// The frame around every page: sidebar on the left, top bar and page on the right
 export function AppLayout() {
+  const [menuOpen, setMenuOpen] = useState(false)
+
   return (
     <div className="flex min-h-screen bg-slate-50 text-slate-800">
-      <aside className="w-52 shrink-0 bg-slate-900 p-4 text-slate-300">
-        <p className="mb-6 flex items-center gap-2 text-xl font-semibold text-white">
-          <img src="/favicon.svg" alt="" className="size-7" />
-          WorkERP
-        </p>
-        <nav>
-          <NavLink
-            to="/"
-            className={({ isActive }) => `block rounded px-3 py-2 ${isActive ? 'bg-slate-700 text-white' : ''}`}
-          >
-            Dashboard
-          </NavLink>
-        </nav>
-      </aside>
+      <Sidebar open={menuOpen} onClose={() => setMenuOpen(false)} />
 
-      <main className="flex-1 p-8">
-        {/* the current page appears here */}
-        <Outlet />
-      </main>
+      {/* min-w-0 lets a wide table scroll inside instead of stretching the page */}
+      <div className="min-w-0 flex-1">
+        <TopBar onMenu={() => setMenuOpen(true)} />
+        <main className="p-4 md:p-8">
+          {/* the current page appears here */}
+          <Outlet />
+        </main>
+      </div>
     </div>
   )
 }
