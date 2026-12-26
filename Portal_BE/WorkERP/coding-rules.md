@@ -58,3 +58,13 @@
 
 ## Documents
 - Update `features-list.md`, `coding-rules.md`, `architecture.md`, `README.md` and `backend-guide.md` together with the code.
+
+## Frontend (`Portal_FE`)
+- One component per file. Component files and names use `PascalCase`.
+- A component used by one feature goes in `features/<feature>/components`; used by two or more, in `components`.
+- Pages go in `features/<feature>/pages`.
+- Components do not call the API directly; they use the feature's `api.ts`.
+- All requests go through `api/client.ts` and use the `/gw` names from `gateway.ts`.
+- Split a file when it grows beyond about 150 lines.
+- Do not create empty folders in advance.
+- Values starting with `VITE_` are visible in the browser: never put secrets in them.

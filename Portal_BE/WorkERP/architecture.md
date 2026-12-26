@@ -165,3 +165,7 @@ WorkERP.Shared/          Constants, Results, Helpers
 
 **Maintained by:** Deepak Kumar Chaubey  
 **Repository:** [Your GitHub Repo Link]
+
+## Frontend
+
+The React app is in `Portal_FE/`. The browser calls `/gw/...`; the proxy (Vite in development, nginx after deployment) sends it to `/api/...`. The list is in `Portal_FE/gateway.ts`.
