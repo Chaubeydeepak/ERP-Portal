@@ -53,3 +53,10 @@ ehthumbs.db
 appsettings.Development.json
 appsettings.*.local.json
 secrets.json
+
+# Frontend
+node_modules/
+dist/
+.env.local
+.env.*.local
+*.tsbuildinfo

@@ -63,8 +63,11 @@ Status: ✅ Done · 🔲 Planned
 - Meetings with meeting links
 - Calendar view
 
+## React frontend (in progress)
+- ✅ Project setup, layout, wrapper API (`/gw`)
+- 🔲 Login, dashboard, tasks, projects, users, roles, history
+
 ## Later 🔲
 - In-app notifications
 - Dashboard and reports
 - Azure SQL Database deployment
-- React frontend
