@@ -2,7 +2,7 @@
 
 A modern, modular, and scalable **Personal ERP + Work Management System** built with Clean Architecture principles.
 
-**Current Focus:** Backend development using ASP.NET Core 8
+**Abhi:** Backend (ASP.NET Core 8) aur React frontend dono chal rahe hain: login, dashboard, tasks, projects aur users.
 
 ---
 
@@ -14,7 +14,7 @@ Yeh system mainly personal work management ke liye banaya ja raha hai jisme:
 - Calendar & Meetings management
 - Role-based multi-user support
 - ✅ JWT Authentication with refresh tokens
-- Future mein React frontend
+- ✅ React frontend
 
 Database pehle Local SQL Server pe chalega, baad mein **Azure SQL Database (Free Tier)** pe deploy hoga.
 
@@ -28,7 +28,7 @@ Database pehle Local SQL Server pe chalega, baad mein **Azure SQL Database (Free
 | ORM            | Entity Framework Core 8             |
 | Authentication | JWT Bearer Token + Refresh Token    |
 | Database       | SQL Server → Azure SQL Database     |
-| Frontend       | React + TypeScript (in progress)    |
+| Frontend       | React + TypeScript + Vite           |
 | Architecture   | Clean Architecture (Modular)        |
 
 ---
@@ -45,6 +45,7 @@ Database pehle Local SQL Server pe chalega, baad mein **Azure SQL Database (Free
 - Calendar & Meetings
 - ✅ Role Based Access Control (RBAC) and user management
 - ✅ JWT Authentication with refresh tokens
+- ✅ Web app: dashboard, tasks, projects, users (see [../../Portal_FE](../../Portal_FE))
 
 ## Documents
 - [Project guide (Hindi + English)](PROJECT-GUIDE-HINDI.md): the project explained for beginners

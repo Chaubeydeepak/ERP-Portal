@@ -7,7 +7,7 @@ import { generatePassword } from '../password.ts'
 import { useUserMutation } from '../queries.ts'
 import { createUserSchema, type CreateUserValues } from '../schemas.ts'
 import { CredentialsNotice } from './CredentialsNotice.tsx'
-import { FormError } from './FormError.tsx'
+import { FormError } from '../../../components/FormError.tsx'
 import { PasswordInput } from './PasswordInput.tsx'
 import { RoleOptions } from './RoleOptions.tsx'
 

@@ -5,6 +5,8 @@ import { useAuth } from '../features/auth/useAuth.ts'
 // A link with a permission is shown only to users who have it
 const links = [
   { to: '/', label: 'Dashboard' },
+  { to: '/tasks', label: 'Tasks', permission: 'Tasks.View' },
+  { to: '/projects', label: 'Projects', permission: 'Projects.View' },
   { to: '/users', label: 'Users', permission: 'Users.View' },
   { to: '/change-password', label: 'Change password' },
 ]

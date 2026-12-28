@@ -26,7 +26,7 @@
 
 ## Services
 - Return a `Result` for expected failures (not found, conflict, forbidden). Do not throw exceptions for them.
-- When a user may only see some rows, put that rule in one method (see `TaskService.VisibleTo`) and use it for read, update and delete.
+- When a user may only see some rows, put that rule in one method (see `TaskService.VisibleTo` and `ProjectAccess.VisibleProjects`) and use it for read, update and delete.
 - Never return an entity from the API. Map it to a `Response`.
 - Pass the `CancellationToken` to database calls.
 - URLs, requests and responses use `Number`, not the GUID `Id`.
@@ -61,7 +61,7 @@
 - Build before committing. One commit per feature or fix, with a message that says what changed.
 
 ## Documents
-- Update `features-list.md`, `coding-rules.md`, `architecture.md`, `README.md` and `backend-guide.md` together with the code.
+- Update `features-list.md`, `coding-rules.md`, `architecture.md`, `README.md` (also the root and `Portal_FE` ones) and `backend-guide.md` together with the code.
 
 ## Frontend (`Portal_FE`)
 - One component per file. Component files and names use `PascalCase`.
@@ -74,6 +74,8 @@
 - Keep the access token in memory only. Never put a token in `localStorage` or `sessionStorage`.
 - Refresh tokens only through `refreshSession()` in `api/session.ts`: two refresh calls at once end every session.
 - Change data with `useMutation` and then invalidate the related query key.
+- Filters and page numbers belong in the URL; debounce text search.
+- Use `components/ConfirmDelete.tsx` before deleting.
 - Side panels use `components/Drawer.tsx`; buttons use `components/Button.tsx` (set `type="submit"` in forms).
 - Check forms with a zod schema (`schemas.ts`) matching the backend validator.
 - Hiding a page or button is for comfort; the backend must always check the permission.

@@ -392,7 +392,9 @@ Isliye Manager ko naya haq dena ho to database ki entry badalti hai, code nahi. 
 ### Do level ke check
 
 1. **Endpoint:** kya ye user tasks dekh sakta hai? (policy)
-2. **Data:** kaun se tasks? (`TaskService.VisibleTo`: `Tasks.ViewAll` nahi to sirf apne banaye ya assigned)
+2. **Data:** kaun se rows? (`ProjectAccess.VisibleProjects`, `TaskService.VisibleTo`): Admin sab; Manager (`Tasks.ViewAll`) apne member projects ke saare tasks; baaki sirf apne banaye ya assigned.
+
+Pehli check **role/permission based** hai, doosri **resource based** (is data se user ka rishta kya hai, jaise project membership).
 
 Sirf pehla check ho to koi URL mein number badalkar dusre ka task padh lega (**IDOR**, Insecure Direct Object Reference). Na dikhne wale task par `404` dete hain, taaki pata bhi na chale ki wo hai.
 
@@ -406,7 +408,7 @@ User id hamesha **token** se lete hain, request body se nahi.
 |---|---|
 | **Lockout** | 5 galat password = 15 minute |
 | **Rate limiting** | per IP per minute: login 10, refresh 60 (**fixed window**) |
-| **Ek jaisa error** | "Invalid email or password": email maujood hai ya nahi, message se pata nahi chalta |
+| **Ek jaisa jawab** | bache attempts aur lock anjaan email par bhi waise hi dikhte hain (`UnknownLoginTracker`, nakli hash verify), to email maujood hai ya nahi pata nahi chalta |
 | **Forced password change** | temporary password wale token mein koi role/permission nahi |
 | **Session revoke** | password badalne, reset, deactivate, delete, role badalne par refresh tokens band |
 | **Admin rules** | Admin ko sirf Admin sambhale; aakhri Admin hat nahi sakta; khud ko delete nahi |
@@ -543,7 +545,7 @@ Interview mein "isme aur kya sudhaaroge?" ka imaandar jawab. Ye abhi **code mein
 | Kami | Sudhaar |
 |---|---|
 | Koi automated test nahi | xUnit se services aur integration tests |
-| Anjaan email par password verify nahi hota, to jawab thoda jaldi aata hai; timing se email ka andaza lag sakta hai | Anjaan user par bhi ek nakli hash verify karo |
+| Anjaan email ki ginti memory mein hai: restart par mit jati hai aur kai servers mein saajhi nahi | Redis jaisa shared cache |
 | Purane refresh tokens table mein jama hote rehte hain | Background job se safai |
 | `Microsoft.AspNetCore.Identity.EntityFrameworkCore` package juda hai par use nahi hota | Hata do |
 | Logging sirf console par | Serilog, file ya monitoring |

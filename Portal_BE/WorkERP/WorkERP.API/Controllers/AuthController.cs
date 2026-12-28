@@ -28,12 +28,12 @@ namespace WorkERP.API.Controllers
             var validation = await validator.ValidateAsync(request, cancellationToken);
             if (!validation.IsValid) return BadRequest(new ValidationProblemDetails(validation.ToDictionary()));
 
-            var response = await _authService.LoginAsync(request, cancellationToken);
+            var result = await _authService.LoginAsync(request, cancellationToken);
 
-            // The same message for every failure, so nobody can find out which emails exist
-            return response is null
-                ? Problem(statusCode: 401, title: "Invalid email or password, or the account is temporarily locked.")
-                : Session(response);
+            // Unknown and real emails get the same answers, so nobody can find out which emails exist
+            return result.Session is null
+                ? Failed(401, "Invalid email or password.", result)
+                : Session(result.Session);
         }
 
         // No body: the refresh token comes from the cookie
@@ -77,11 +77,28 @@ namespace WorkERP.API.Controllers
 
             // The user id comes from the token, never from the request body
             var userId = Guid.Parse(User.FindFirst(JwtRegisteredClaimNames.Sub)!.Value);
-            var response = await _authService.ChangePasswordAsync(userId, request, cancellationToken);
+            var result = await _authService.ChangePasswordAsync(userId, request, cancellationToken);
 
-            return response is null
-                ? Problem(statusCode: 400, title: "The current password is wrong, or the account is temporarily locked.")
-                : Session(response);
+            return result.Session is null
+                ? Failed(400, "The current password is wrong.", result)
+                : Session(result.Session);
+        }
+
+        // Says how many tries are left, or how long the account stays locked
+        private ObjectResult Failed(int status, string message, LoginResult result)
+        {
+            var locked = result.LockedFor is not null;
+            var title = locked
+                ? "Too many wrong attempts. The account is locked."
+                : result.AttemptsLeft > 0
+                    ? $"{message} {result.AttemptsLeft} {(result.AttemptsLeft == 1 ? "attempt" : "attempts")} left before the account is locked."
+                    : message;
+
+            var problem = ProblemDetailsFactory.CreateProblemDetails(HttpContext, status, title);
+            if (locked) problem.Extensions["lockedSeconds"] = (int)Math.Ceiling(result.LockedFor!.Value.TotalSeconds);
+            else problem.Extensions["attemptsLeft"] = result.AttemptsLeft;
+
+            return new ObjectResult(problem) { StatusCode = status };
         }
 
         // Puts the refresh token in the cookie and the rest in the body

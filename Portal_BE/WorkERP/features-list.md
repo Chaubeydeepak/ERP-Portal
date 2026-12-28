@@ -7,7 +7,7 @@ Status: ✅ Done · 🔲 Planned
 - JWT access token (15 minutes) and refresh token (7 days, stored as a hash, replaced on every use)
 - Logout
 - Change password; a temporary password must be changed at first login
-- Account lock for 15 minutes after 5 wrong passwords
+- Account lock for 15 minutes after 5 wrong passwords; the screen shows the attempts left and a countdown
 - Rate limit per minute per IP: 10 for login and change password, 60 for refresh
 - Refresh token kept in an HttpOnly, Secure, SameSite=Strict cookie
 - Every endpoint needs a login unless it is marked as public
@@ -53,7 +53,9 @@ Status: ✅ Done · 🔲 Planned
 - Filter by status, priority, type, project, assignee and due date; sort the list
 - My Tasks: today, overdue, upcoming, without date, and their counts
 - One assignee per task
-- Employees see only the tasks they created or were given
+- Project members: managers and employees see only their own projects
+- A manager sees all tasks of their projects; an employee only their own
+- A manager can assign only to employees or themselves; a project task goes only to a member (or an Admin)
 
 ## Task improvements 🔲
 - Search and filters for users and projects
@@ -71,7 +73,9 @@ Status: ✅ Done · 🔲 Planned
 - ✅ Dashboard: my task counts and lists (open, overdue, today, next 7 days, no date) with paging
 - ✅ Layout that also works on a phone
 - ✅ Users screen: create, edit, role, reset password, activate/deactivate, delete
-- 🔲 Projects, task create/edit/assign, role permissions, history
+- ✅ Projects screen: create, edit, delete, view its tasks
+- ✅ Tasks screen: search and filters, create, edit, assign, change status, delete
+- 🔲 Role permissions and history screens
 
 ## Later 🔲
 - In-app notifications

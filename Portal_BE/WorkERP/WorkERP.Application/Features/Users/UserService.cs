@@ -29,6 +29,15 @@ namespace WorkERP.Application.Features.Users
         public Task<PagedResult<UserResponse>> GetAllAsync(PageQuery page, CancellationToken cancellationToken) =>
             Project(_db.Users.OrderBy(u => u.Number)).ToPagedAsync(page, cancellationToken);
 
+        // The people this user may assign a task to: an Admin everyone, others employees and themselves
+        public Task<List<UserOption>> GetOptionsAsync(Actor actor, CancellationToken cancellationToken) =>
+            _db.Users
+                .Where(u => u.IsActive)
+                .Where(u => actor.IsAdmin || u.Id == actor.Id || u.UserRoles.All(ur => ur.Role.Name == RoleNames.Employee))
+                .OrderBy(u => u.FullName)
+                .Select(u => new UserOption(u.Number, u.FullName, u.UserRoles.Select(ur => ur.Role.Name).FirstOrDefault() ?? ""))
+                .ToListAsync(cancellationToken);
+
         public async Task<Result<UserResponse>> GetByNumberAsync(int number, CancellationToken cancellationToken)
         {
             var user = await Project(_db.Users.Where(u => u.Number == number)).FirstOrDefaultAsync(cancellationToken);

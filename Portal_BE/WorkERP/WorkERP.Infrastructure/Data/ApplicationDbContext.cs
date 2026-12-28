@@ -23,6 +23,7 @@ namespace WorkERP.Infrastructure.Data
         public DbSet<RolePermission> RolePermissions { get; set; }
         public DbSet<RefreshToken> RefreshTokens { get; set; }
         public DbSet<Project> Projects { get; set; }
+        public DbSet<ProjectMember> ProjectMembers { get; set; }
         public DbSet<TaskItem> Tasks { get; set; }
         public DbSet<AuditLog> AuditLogs { get; set; }
         public DbSet<EmailMessage> EmailMessages { get; set; }
@@ -101,6 +102,14 @@ namespace WorkERP.Infrastructure.Data
                 entity.Property(p => p.Description).HasMaxLength(1000);
                 entity.HasIndex(p => p.Name).IsUnique().HasFilter("[IsDeleted] = 0");
                 entity.HasQueryFilter(p => !p.IsDeleted);
+            });
+
+            modelBuilder.Entity<ProjectMember>(entity =>
+            {
+                entity.HasKey(m => new { m.ProjectId, m.UserId });
+                entity.HasOne(m => m.Project).WithMany(p => p.Members).HasForeignKey(m => m.ProjectId);
+                entity.HasOne(m => m.User).WithMany().HasForeignKey(m => m.UserId);
+                entity.HasQueryFilter(m => !m.Project.IsDeleted && !m.User.IsDeleted);
             });
 
             modelBuilder.Entity<TaskItem>(entity =>

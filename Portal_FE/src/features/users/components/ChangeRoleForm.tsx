@@ -5,7 +5,7 @@ import { setRoles } from '../api.ts'
 import { useUserMutation } from '../queries.ts'
 import { roleSchema, type RoleValues } from '../schemas.ts'
 import type { User } from '../types.ts'
-import { FormError } from './FormError.tsx'
+import { FormError } from '../../../components/FormError.tsx'
 import { RoleOptions } from './RoleOptions.tsx'
 
 export function ChangeRoleForm({ user }: { user: User }) {

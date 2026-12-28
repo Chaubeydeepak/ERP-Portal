@@ -19,13 +19,31 @@ namespace WorkERP.API.Controllers
         [HttpGet]
         [Authorize(Policy = PermissionNames.ProjectsView)]
         public async Task<IActionResult> GetAll([FromQuery] PageQuery paging, CancellationToken cancellationToken) =>
-            Ok(await _projectService.GetAllAsync(paging, cancellationToken));
+            Ok(await _projectService.GetAllAsync(paging, CurrentActor, cancellationToken));
 
         [HttpGet("{number:int}")]
         [Authorize(Policy = PermissionNames.ProjectsView)]
         public async Task<IActionResult> GetByNumber(int number, CancellationToken cancellationToken)
         {
-            var result = await _projectService.GetByNumberAsync(number, cancellationToken);
+            var result = await _projectService.GetByNumberAsync(number, CurrentActor, cancellationToken);
+            return result.IsSuccess ? Ok(result.Value) : ToProblem(result.Error!);
+        }
+
+        [HttpGet("{number:int}/members")]
+        [Authorize(Policy = PermissionNames.ProjectsView)]
+        public async Task<IActionResult> GetMembers(int number, CancellationToken cancellationToken)
+        {
+            var result = await _projectService.GetMembersAsync(number, CurrentActor, cancellationToken);
+            return result.IsSuccess ? Ok(result.Value) : ToProblem(result.Error!);
+        }
+
+        [HttpPut("{number:int}/members")]
+        [Authorize(Policy = PermissionNames.ProjectsManage)]
+        public async Task<IActionResult> SetMembers(int number, SetProjectMembersRequest request, CancellationToken cancellationToken)
+        {
+            if (request.UserNumbers is null) return BadRequest();
+
+            var result = await _projectService.SetMembersAsync(number, request, CurrentActor, cancellationToken);
             return result.IsSuccess ? Ok(result.Value) : ToProblem(result.Error!);
         }
 
@@ -35,7 +53,7 @@ namespace WorkERP.API.Controllers
         {
             if (await ValidateAsync(request, cancellationToken) is { } invalid) return invalid;
 
-            var result = await _projectService.CreateAsync(request, cancellationToken);
+            var result = await _projectService.CreateAsync(request, CurrentActor, cancellationToken);
             return result.IsSuccess
                 ? CreatedAtAction(nameof(GetByNumber), new { number = result.Value!.Number }, result.Value)
                 : ToProblem(result.Error!);
@@ -47,7 +65,7 @@ namespace WorkERP.API.Controllers
         {
             if (await ValidateAsync(request, cancellationToken) is { } invalid) return invalid;
 
-            var result = await _projectService.UpdateAsync(number, request, cancellationToken);
+            var result = await _projectService.UpdateAsync(number, request, CurrentActor, cancellationToken);
             return result.IsSuccess ? Ok(result.Value) : ToProblem(result.Error!);
         }
 
@@ -55,7 +73,7 @@ namespace WorkERP.API.Controllers
         [Authorize(Policy = PermissionNames.ProjectsManage)]
         public async Task<IActionResult> Delete(int number, CancellationToken cancellationToken)
         {
-            var result = await _projectService.DeleteAsync(number, cancellationToken);
+            var result = await _projectService.DeleteAsync(number, CurrentActor, cancellationToken);
             return result.IsSuccess ? NoContent() : ToProblem(result.Error!);
         }
     }

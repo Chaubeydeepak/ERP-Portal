@@ -9,7 +9,7 @@ const buttonClass = 'rounded-md border border-slate-300 px-3 py-1 hover:bg-slate
 
 export function Pagination({ page, pageSize, totalCount, onChange }: PaginationProps) {
   const pages = Math.ceil(totalCount / pageSize)
-  if (pages <= 1) return null
+  if (pages <= 1 && page <= 1) return null
 
   return (
     <div className="mt-4 flex items-center justify-end gap-3 text-sm">

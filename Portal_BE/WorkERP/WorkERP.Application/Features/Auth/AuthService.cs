@@ -6,35 +6,46 @@ namespace WorkERP.Application.Features.Auth
 {
     public class AuthService : IAuthService
     {
-        private const int MaxFailedLogins = 5;
-        private static readonly TimeSpan LockoutTime = TimeSpan.FromMinutes(15);
-
         private readonly IApplicationDbContext _db;
         private readonly IPasswordHasher _passwordHasher;
         private readonly ITokenService _tokenService;
+        private readonly UnknownLoginTracker _unknownLogins;
 
-        public AuthService(IApplicationDbContext db, IPasswordHasher passwordHasher, ITokenService tokenService)
+        // Checked when there is no account, so the answer takes as long as for a real one
+        private static string? _dummyHash;
+
+        public AuthService(IApplicationDbContext db, IPasswordHasher passwordHasher, ITokenService tokenService,
+            UnknownLoginTracker unknownLogins)
         {
+            _unknownLogins = unknownLogins;
             _db = db;
             _passwordHasher = passwordHasher;
             _tokenService = tokenService;
         }
 
-        public async Task<AuthResponse?> LoginAsync(LoginRequest request, CancellationToken cancellationToken)
+        public async Task<LoginResult> LoginAsync(LoginRequest request, CancellationToken cancellationToken)
         {
             var email = request.Email.Trim().ToLowerInvariant();
             var user = await _db.Users.FirstOrDefaultAsync(u => u.Email == email, cancellationToken);
 
-            if (user is null || !user.IsActive || user.LockoutEndsAt > DateTime.UtcNow)
+            // an inactive account answers like an unknown email
+            if (user is null || !user.IsActive)
             {
-                return null;
+                _dummyHash ??= _passwordHasher.Hash(Guid.NewGuid().ToString());
+                _passwordHasher.Verify(request.Password, _dummyHash);
+                return _unknownLogins.RegisterFailure(email);
+            }
+
+            if (user.LockoutEndsAt > DateTime.UtcNow)
+            {
+                return new LoginResult(null, LockedFor: user.LockoutEndsAt - DateTime.UtcNow);
             }
 
             if (!_passwordHasher.Verify(request.Password, user.PasswordHash))
             {
-                RegisterFailedAttempt(user);
+                var failure = RegisterFailedAttempt(user);
                 await _db.SaveChangesAsync(cancellationToken);
-                return null;
+                return failure;
             }
 
             user.FailedLoginCount = 0;
@@ -42,7 +53,7 @@ namespace WorkERP.Application.Features.Auth
 
             var response = await IssueTokensAsync(user, cancellationToken);
             await _db.SaveChangesAsync(cancellationToken);
-            return response;
+            return new LoginResult(response);
         }
 
         public async Task<AuthResponse?> RefreshAsync(RefreshTokenRequest request, CancellationToken cancellationToken)
@@ -99,20 +110,25 @@ namespace WorkERP.Application.Features.Auth
             await _db.SaveChangesAsync(cancellationToken);
         }
 
-        public async Task<AuthResponse?> ChangePasswordAsync(Guid userId, ChangePasswordRequest request, CancellationToken cancellationToken)
+        public async Task<LoginResult> ChangePasswordAsync(Guid userId, ChangePasswordRequest request, CancellationToken cancellationToken)
         {
             var user = await _db.Users.FirstOrDefaultAsync(u => u.Id == userId, cancellationToken);
 
-            if (user is null || !user.IsActive || user.LockoutEndsAt > DateTime.UtcNow)
+            if (user is null || !user.IsActive)
             {
-                return null;
+                return new LoginResult(null);
+            }
+
+            if (user.LockoutEndsAt > DateTime.UtcNow)
+            {
+                return new LoginResult(null, LockedFor: user.LockoutEndsAt - DateTime.UtcNow);
             }
 
             if (!_passwordHasher.Verify(request.CurrentPassword, user.PasswordHash))
             {
-                RegisterFailedAttempt(user);
+                var failure = RegisterFailedAttempt(user);
                 await _db.SaveChangesAsync(cancellationToken);
-                return null;
+                return failure;
             }
 
             user.PasswordHash = _passwordHasher.Hash(request.NewPassword);
@@ -123,18 +139,21 @@ namespace WorkERP.Application.Features.Auth
             await RevokeAllTokensAsync(user.Id, cancellationToken);
             var response = await IssueTokensAsync(user, cancellationToken);
             await _db.SaveChangesAsync(cancellationToken);
-            return response;
+            return new LoginResult(response);
         }
 
-        private static void RegisterFailedAttempt(User user)
+        private static LoginResult RegisterFailedAttempt(User user)
         {
             user.FailedLoginCount++;
 
-            if (user.FailedLoginCount >= MaxFailedLogins)
+            if (user.FailedLoginCount >= LoginRules.MaxFailedLogins)
             {
-                user.LockoutEndsAt = DateTime.UtcNow.Add(LockoutTime);
+                user.LockoutEndsAt = DateTime.UtcNow.Add(LoginRules.LockoutTime);
                 user.FailedLoginCount = 0;
+                return new LoginResult(null, LockedFor: LoginRules.LockoutTime);
             }
+
+            return new LoginResult(null, LoginRules.MaxFailedLogins - user.FailedLoginCount);
         }
 
         private async Task RevokeAllTokensAsync(Guid userId, CancellationToken cancellationToken)

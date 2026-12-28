@@ -352,6 +352,21 @@ namespace WorkERP.Infrastructure.Data.Migrations
                     b.ToTable("Projects");
                 });
 
+            modelBuilder.Entity("WorkERP.Domain.Entities.ProjectMember", b =>
+                {
+                    b.Property<Guid>("ProjectId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.HasKey("ProjectId", "UserId");
+
+                    b.HasIndex("UserId");
+
+                    b.ToTable("ProjectMembers");
+                });
+
             modelBuilder.Entity("WorkERP.Domain.Entities.RefreshToken", b =>
                 {
                     b.Property<Guid>("Id")
@@ -755,6 +770,25 @@ namespace WorkERP.Infrastructure.Data.Migrations
                     b.ToTable("UserRoles");
                 });
 
+            modelBuilder.Entity("WorkERP.Domain.Entities.ProjectMember", b =>
+                {
+                    b.HasOne("WorkERP.Domain.Entities.Project", "Project")
+                        .WithMany("Members")
+                        .HasForeignKey("ProjectId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("WorkERP.Domain.Entities.User", "User")
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Project");
+
+                    b.Navigation("User");
+                });
+
             modelBuilder.Entity("WorkERP.Domain.Entities.RefreshToken", b =>
                 {
                     b.HasOne("WorkERP.Domain.Entities.User", "User")
@@ -835,6 +869,8 @@ namespace WorkERP.Infrastructure.Data.Migrations
 
             modelBuilder.Entity("WorkERP.Domain.Entities.Project", b =>
                 {
+                    b.Navigation("Members");
+
                     b.Navigation("Tasks");
                 });
 

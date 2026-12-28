@@ -22,6 +22,12 @@ namespace WorkERP.API.Controllers
         public async Task<IActionResult> GetAll([FromQuery] PageQuery paging, CancellationToken cancellationToken) =>
             Ok(await _userService.GetAllAsync(paging, cancellationToken));
 
+        // Active users to assign a task to
+        [HttpGet("options")]
+        [Authorize(Policy = PermissionNames.TasksAssign)]
+        public async Task<IActionResult> Options(CancellationToken cancellationToken) =>
+            Ok(await _userService.GetOptionsAsync(CurrentActor, cancellationToken));
+
         [HttpGet("{number:int}")]
         [Authorize(Policy = PermissionNames.UsersView)]
         public async Task<IActionResult> GetByNumber(int number, CancellationToken cancellationToken)

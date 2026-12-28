@@ -7,7 +7,7 @@ import { useUserMutation } from '../queries.ts'
 import { passwordSchema, type PasswordValues } from '../schemas.ts'
 import type { User } from '../types.ts'
 import { CredentialsNotice } from './CredentialsNotice.tsx'
-import { FormError } from './FormError.tsx'
+import { FormError } from '../../../components/FormError.tsx'
 import { PasswordInput } from './PasswordInput.tsx'
 
 export function ResetPasswordForm({ user }: { user: User }) {

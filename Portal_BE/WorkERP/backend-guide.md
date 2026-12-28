@@ -332,7 +332,7 @@ Each of these classes **implements** its interface, written the same way as inhe
 
 ### Protection
 
-- 5 wrong passwords lock the account for 15 minutes.
+- 5 wrong passwords lock the account for 15 minutes. The answer carries `attemptsLeft` or `lockedSeconds`. Unknown and inactive emails are counted the same way (in memory), so the answers do not show which emails exist.
 - Per IP address and per minute: at most 10 login or change-password requests, and 60 refresh requests (every page reload is one refresh).
 - A refresh token that is used twice cancels all of that user's sessions.
 - While `MustChangePassword` is true, the token carries no roles or permissions.
@@ -512,6 +512,7 @@ The fix is the line in step 6.
 ```
 Project --< Tasks >-- User (created by)
                  >-- User (assignee)
+Project --< ProjectMembers >-- User
 ```
 
 `TaskItem` is stored in the table `Tasks`. `Number` is given by the database and shown as `WERP-1`, `WERP-2`, ...
@@ -521,7 +522,10 @@ Project --< Tasks >-- User (created by)
 | Method and URL | Permission |
 |---|---|
 | `GET /api/projects`, `GET /api/projects/{number}` | `Projects.View` |
-| `POST`, `PUT`, `DELETE /api/projects` | `Projects.Manage` |
+| `POST`, `PUT`, `DELETE /api/projects` | `Projects.Manage` (delete: Admin only) |
+| `GET /api/projects/{number}/members` | `Projects.View` |
+| `PUT /api/projects/{number}/members` | `Projects.Manage`, body `{ "userNumbers": [2, 3] }` |
+| `GET /api/users/options` | `Tasks.Assign`: the people you may assign to |
 | `GET /api/tasks`, `GET /api/tasks/{number}` | `Tasks.View` |
 | `POST /api/tasks` | `Tasks.Create` |
 | `PUT /api/tasks/{number}` | `Tasks.Update` |
@@ -529,13 +533,23 @@ Project --< Tasks >-- User (created by)
 
 ### Rules
 
-- With `Tasks.ViewAll` you work with every task. Without it, only tasks you created or that are assigned to you; others give `404`.
+| | Admin | Manager | Employee |
+|---|---|---|---|
+| Projects seen | all | where they are a member | where they are a member |
+| Tasks seen | all | all tasks of those projects, and their own | only their own (created or assigned) |
+| Can assign to | anyone | employees and themselves | themselves |
+| Project members | adds anyone | adds and removes employees | - |
+| Delete a project | yes | no | no |
+
+- Hidden projects and tasks give `404`. With `Tasks.ViewAll` means "all tasks of my projects"; only an Admin sees everything.
+- A project task can be assigned only to a member of the project or to an Admin. This is checked when the assignee or project changes, so older tasks can still be edited.
+- Whoever creates a project (other than an Admin) becomes its member.
 - Without `Tasks.Assign`, a new task is assigned to you and you cannot change the assignee.
 - A new task starts as `Todo`. `CompletedAt` is filled when the status becomes `Done`, and cleared if it changes again.
 - `PUT` replaces the task: send every field.
 - A project with tasks cannot be deleted.
 
-The visibility rule is in one method, `TaskService.VisibleTo`.
+The visibility rules are in `ProjectAccess.VisibleProjects` and `TaskService.VisibleTo`.
 
 ### Values
 
@@ -752,6 +766,11 @@ After 5 failures a mail is given up. Reset the user's password to send a new one
 | 23 | Dashboard with task counts, lists and a responsive layout | Frontend step 3 |
 | 24 | Users screen with role assignment | Frontend step 4 |
 | 25 | One role per user (validators and UI); wider sidebar | Simpler to understand and manage |
+| 26 | `GET /api/users/options` (needs `Tasks.Assign`): number and name of active users | For the "Assign to" dropdown |
+| 27 | Projects and Tasks screens | Frontend step 5 |
+| 28 | Login shows attempts left and a lock countdown; unknown emails behave like real ones | Users can see why login fails |
+| 29 | Frontend reloads when another tab logged in as a different user; clear message for 403 | One cookie is shared by all tabs, so a tab could act as another user |
+| 30 | Project members (migration `AddProjectMembers`); visibility by membership; a manager assigns only to employees; only an Admin deletes projects | Each person sees and assigns only what is theirs |
 
 ---
 

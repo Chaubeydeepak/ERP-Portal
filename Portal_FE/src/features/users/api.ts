@@ -41,3 +41,10 @@ export async function resetPassword(number: number, temporaryPassword: string): 
 export async function deleteUser(number: number): Promise<void> {
   await api.delete(`/people/${number}`)
 }
+
+export type UserOption = { number: number; fullName: string; role: string }
+
+export async function getUserOptions(): Promise<UserOption[]> {
+  const { data } = await api.get<UserOption[]>('/people/options')
+  return data
+}

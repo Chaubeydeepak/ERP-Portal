@@ -28,10 +28,23 @@ export const expireSession = () => {
   onExpired()
 }
 
+// The user id written inside the token. Only used to notice a change; the backend checks the token.
+function userIdOf(token: string): string {
+  const payload = token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/')
+  return (JSON.parse(atob(payload)) as { sub: string }).sub
+}
+
 async function requestNewSession(): Promise<Session | null> {
   try {
     // plain axios, not "api", so this call never triggers another refresh
     const { data } = await axios.post<Session>('/gw/session/refresh', null, { timeout: 15000 })
+    // The browser has one cookie for all tabs. If another tab logged in as someone else,
+    // this screen belongs to the old user: load the app again and send nothing as the new one.
+    if (accessToken && userIdOf(accessToken) !== userIdOf(data.accessToken)) {
+      window.location.reload()
+      return new Promise<never>(() => {})
+    }
+
     accessToken = data.accessToken
     return data
   } catch {

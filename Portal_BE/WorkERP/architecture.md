@@ -1,4 +1,8 @@
-﻿
+# WorkERP Architecture
+
+Backend: Clean Architecture (5 projects). Frontend: React, feature-based folders.
+
+
 ---
 
 ## 📦 Project Details & Responsibilities
@@ -10,10 +14,8 @@
 Isme sirf pure domain related cheezein hoti hain. Koi bhi external dependency nahi hoti.
 
 **Contains:**
-- Entities (User, Task, Meeting, Role, etc.)
+- Entities (User, Role, Project, TaskItem, etc.)
 - Enums (WorkTaskStatus, Priority, etc.)
-- Domain Interfaces (optional)
-- Value Objects (agar zarurat pade)
 
 **References:**  
 → Kisi bhi project ko reference **nahi** karta (sabse independent layer)
@@ -45,7 +47,6 @@ Yeh layer Domain ko use karti hai lekin Infrastructure ke baare mein kuch nahi j
 - Interfaces (ITaskService, IAuthService, etc.)
 - Service implementations (business logic)
 - DTOs (Data Transfer Objects)
-- Mapping profiles (agar AutoMapper use karein)
 - Validators (FluentValidation)
 
 **Project References:**
@@ -62,11 +63,9 @@ Yahan Entity Framework, JWT generation, Email service, File storage etc. aate ha
 
 **Contains:**
 - `ApplicationDbContext` (Entity Framework)
-- Repositories
 - JWT Token Service
 - Email Service
-- File Storage Service
-- Identity related classes
+- Password hashing, audit trail, email outbox
 
 **Project References:**
 - `WorkERP.Domain`
@@ -83,7 +82,7 @@ Yeh layer sirf HTTP requests handle karti hai aur Application layer ke services 
 
 **Contains:**
 - Controllers
-- Middlewares (Exception handling, Logging etc.)
+- Authorization policies, refresh token cookie
 - Program.cs (Dependency Injection + Pipeline)
 - appsettings.json
 
@@ -116,7 +115,24 @@ Shared         -> (nothing)
 
 ---
 
-## 🗂️ Folder Structure Inside Projects
+## 🗺️ Poora system
+
+```
+Browser (React, :5173)
+   |  /gw/...                      wrapper API names (Portal_FE/gateway.ts)
+   v
+Proxy (Vite in development, nginx after deployment)
+   |  /api/...
+   v
+ASP.NET Core API (:7071)  --->  SQL Server (WorkERPDb)
+   |
+   v
+Background email sender  --->  SMTP (Gmail)
+```
+
+---
+
+## 🗂️ Backend folders
 
 ```
 WorkERP.API/             Controllers, Authorization, Program.cs, appsettings.json
@@ -126,19 +142,68 @@ WorkERP.Infrastructure/  Data (DbContext, Migrations, Seed, Auditing), Identity,
 WorkERP.Shared/          Constants, Results, Helpers
 ```
 
+### Kaun kya dekhta hai
+
+Project ke members `ProjectMembers` table mein hain. Admin sab dekhta hai; Manager apne projects ke saare tasks; Employee sirf apne. Ye rules `ProjectAccess` aur `TaskService` mein hain.
+
+### Request ka rasta
+
+```
+Middleware (errors, rate limit, authentication, authorization)
+  -> Controller        input validate karna, service bulana
+  -> Service           business rules, permission ke hisab se data
+  -> DbContext         save + audit history ek transaction mein
+  <- Result / DTO
+```
 
 ---
 
-## 🚀 Future Features (Planned)
+## ⚛️ Frontend folders (`Portal_FE/src`)
 
-- Task Management (CRUD + Filters + Assignment)
+```
+app/          providers, router
+api/          Axios instance, session (token), error messages
+components/   saajha UI: Button, TextField, SelectField, Drawer, Pagination ...
+hooks/        useApiMutation, useDebounced
+layouts/      AppLayout, Sidebar, TopBar, AuthLayout
+features/
+  auth/       login, password change, login state, protected routes
+  dashboard/  tiles aur meri task list
+  tasks/      task list, filters, form
+  projects/   project list aur form
+  users/      user list aur forms
+```
+
+Ek feature ke andar: `api.ts` (server calls), `queries.ts` (cache), `schemas.ts` (form rules), `types.ts`, `components/`, `pages/`.
+
+```
+Page -> Component -> queries.ts (TanStack Query) -> api.ts -> api/client.ts (Axios) -> /gw/...
+```
+
+| State | Kahan |
+|---|---|
+| Server data | TanStack Query |
+| Filters, page, chuna view | URL |
+| Panel khula / band | `useState` |
+| Logged-in user | Context (`AuthProvider`) |
+
+### Login in the browser
+
+- Access token memory mein; refresh token HttpOnly cookie mein (API set karti hai).
+- `api/client.ts` token jodta hai; `401` par ek baar refresh karke request dobara bhejta hai.
+- `RequireAuth` pages ko protect karta hai. Asli suraksha backend ki permissions hain.
+
+---
+
+## 🚀 Aage (planned)
+
+- Role permissions aur history ki screens
 - Calendar & Meetings (with Meet links)
-- ✅ Role Based Access Control (Admin can manage permissions)
-- ✅ JWT + Refresh Token Authentication
-- Notifications
-- Dashboard & Reports
-- Azure SQL Database deployment (Free Tier)
-- React Frontend
+- Notifications, reports
+- Automated tests
+- Azure SQL Database deployment (Free Tier), nginx
+
+Kya ban chuka hai, ye [features-list.md](features-list.md) mein hai.
 
 ---
 
@@ -155,23 +220,12 @@ WorkERP.Shared/          Constants, Results, Helpers
 ## 🧑‍💻 Getting Started (Local)
 
 1. Clone the repository
-2. Open `WorkERP.sln` in Visual Studio 2022
-3. Set `WorkERP.API` as Startup Project
-4. Update connection string in `appsettings.json`
-5. Set the secrets and create the database (see `backend-guide.md`, section 6)
-6. Run the project
+2. Update the connection string in `appsettings.json`
+3. Set the secrets and create the database (see `backend-guide.md`, section 6)
+4. Run `WorkERP.API` with the `https` profile
+5. In `Portal_FE`: `npm install`, then `npm run dev`
 
 ---
 
 **Maintained by:** Deepak Kumar Chaubey  
-**Repository:** [Your GitHub Repo Link]
-
-## Frontend
-
-The React app is in `Portal_FE/`. The browser calls `/gw/...`; the proxy (Vite in development, nginx after deployment) sends it to `/api/...`. The list is in `Portal_FE/gateway.ts`.
-
-### Login in the browser
-
-- The access token is held in memory; the refresh token is in an HttpOnly cookie set by the API.
-- `api/client.ts` adds the access token, and after a `401` refreshes once and repeats the request.
-- `features/auth/AuthProvider.tsx` holds the login state; `RequireAuth` protects the pages.
+**Repository:** https://github.com/Chaubeydeepak/ERP-Portal

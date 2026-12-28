@@ -6,7 +6,7 @@ import { updateUser } from '../api.ts'
 import { useUserMutation } from '../queries.ts'
 import { editUserSchema, type EditUserValues } from '../schemas.ts'
 import type { User } from '../types.ts'
-import { FormError } from './FormError.tsx'
+import { FormError } from '../../../components/FormError.tsx'
 
 export function EditUserForm({ user, isSelf }: { user: User; isSelf: boolean }) {
   const { register, handleSubmit, formState } = useForm<EditUserValues>({

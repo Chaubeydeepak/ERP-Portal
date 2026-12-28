@@ -1,4 +1,4 @@
-import { errorMessage } from '../../../api/errors.ts'
+import { errorMessage } from '../api/errors.ts'
 
 export function FormError({ error }: { error: unknown }) {
   if (!error) return null

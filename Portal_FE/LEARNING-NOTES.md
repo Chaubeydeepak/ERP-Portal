@@ -288,6 +288,7 @@ Portal_FE/
     features/
       auth/             api.ts, AuthProvider.tsx, schemas.ts, components/, pages/
       tasks/            api.ts, queries.ts, types.ts, components/
+      projects/         api.ts, queries.ts, schemas.ts, components/, pages/
       users/            api.ts, queries.ts, schemas.ts, components/, pages/
       dashboard/        components/, pages/, views.ts
 ```
@@ -386,6 +387,15 @@ Backend har refresh par purana token band karke naya deta hai (**rotation**). Pu
 | **Axios interceptor** | Har request/response ke beech ka common code | `api/client.ts` |
 
 ### Sawal jawab
+
+**Q. Login par countdown kaise bana?**
+Server `lockedSeconds` bhejta hai; `useCountdown` hook `setInterval` se har second ghatata hai aur cleanup mein `clearInterval` karta hai. Countdown sirf dikhane ke liye hai, lock server lagata hai.
+
+**Q. Do tabs mein alag users login karein to?**
+Refresh cookie poore browser ki ek hoti hai. Refresh par naye token ka user id (`sub`) purane se alag mile to app reload hoti hai, aur request naye user ke naam se nahi bheji jati (`api/session.ts`).
+
+**Q. Project badalne par "Assign to" kyu khali ho jata hai?**
+`useWatch` chuna project dekhta hai, us project ke members load hote hain aur list filter hoti hai. Purana chuna user naye project ka member na ho sakta hai, isliye `setValue` se khali karte hain. Rule backend bhi check karta hai.
 
 **Q. Protected route se app secure ho gayi?**
 Nahi. Wo sirf UX hai; browser ka code koi bhi badal sakta hai. Asli check backend par `[Authorize]` aur permissions karte hain.
@@ -502,3 +512,43 @@ Nahi. Backend har request par permission aur "Admin ko sirf Admin" wala rule dob
 
 **Q. `<div>` ke bajaye `<dialog>` kyu?**
 Keyboard aur screen reader ke liye focus, Esc aur backdrop browser khud sambhalta hai.
+
+---
+
+## 19. Step 5: Projects aur Tasks
+
+### Flow
+
+```
+TasksPage
+  TaskFilterBar     search, status, priority, project, assignee (sab URL mein)
+  TaskTable         title par click -> edit; StatusSelect se status badlo
+  TaskPanel         Drawer + TaskForm (create aur edit ek hi form)
+ProjectsPage        list + ProjectForm; "View tasks" -> /tasks?project=101
+```
+
+### Nayi concepts
+
+| Concept | Matlab | File |
+|---|---|---|
+| **Debounce** | Typing rukne ke 300ms baad hi request | `hooks/useDebounced.ts` |
+| **Custom hook for URL** | Filters padhna aur likhna ek jagah | `features/tasks/useTaskFilters.ts` |
+| **Reusable form** | `task` prop hai to edit, nahi to create | `TaskForm.tsx` |
+| **Controlled vs uncontrolled** | Filter `value` + `onChange` (controlled); form `register` (uncontrolled) | `TaskFilterBar.tsx` |
+| **Render prop** | Table ko batana ki status kaise dikhaye | `TaskTable.tsx` (`renderStatus`) |
+| **Generic hook** | Har feature ka mutation ek hi code se | `hooks/useApiMutation.ts` |
+| **Dependent data** | Lists aane ke baad hi form dikhana | `TaskPanel.tsx` |
+
+### Sawal jawab
+
+**Q. Debounce aur throttle mein farak?**
+Debounce: rukne ke baad ek baar. Throttle: chalte hue har fixed time par ek baar.
+
+**Q. `<select>` mein chuni value gayab kyu ho sakti hai?**
+Option baad mein aaye to default value match nahi hoti. Isliye list load hone tak form nahi dikhate.
+
+**Q. PUT aur PATCH?**
+PUT poora object bhejta hai, PATCH sirf badle fields. Hamari API PUT hai, isliye status badalte waqt bhi baaki fields saath bhejte hain.
+
+**Q. Employee "Assign to" nahi dekhta, to kya wo API se assign kar sakta hai?**
+Nahi. `TaskService` backend par `Tasks.Assign` check karta hai.
