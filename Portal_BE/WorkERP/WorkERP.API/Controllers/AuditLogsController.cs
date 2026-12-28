@@ -19,19 +19,19 @@ namespace WorkERP.API.Controllers
         }
 
         [HttpGet]
-        public async Task<IActionResult> GetAll([FromQuery] PageQuery page, CancellationToken cancellationToken) =>
-            Ok(await _auditLogService.GetAsync(null, null, page, cancellationToken));
+        public async Task<IActionResult> GetAll([FromQuery] PageQuery paging, CancellationToken cancellationToken) =>
+            Ok(await _auditLogService.GetAsync(null, null, paging, cancellationToken));
 
         [HttpGet("projects/{number:int}")]
-        public async Task<IActionResult> ProjectHistory(int number, [FromQuery] PageQuery page, CancellationToken cancellationToken) =>
-            Ok(await _auditLogService.GetAsync("Project", number, page, cancellationToken));
+        public async Task<IActionResult> ProjectHistory(int number, [FromQuery] PageQuery paging, CancellationToken cancellationToken) =>
+            Ok(await _auditLogService.GetAsync("Project", number, paging, cancellationToken));
 
         [HttpGet("tasks/{number:int}")]
-        public async Task<IActionResult> TaskHistory(int number, [FromQuery] PageQuery page, CancellationToken cancellationToken) =>
-            Ok(await _auditLogService.GetAsync("Task", number, page, cancellationToken));
+        public async Task<IActionResult> TaskHistory(int number, [FromQuery] PageQuery paging, CancellationToken cancellationToken) =>
+            Ok(await _auditLogService.GetAsync("Task", number, paging, cancellationToken));
 
         [HttpGet("users/{number:int}")]
-        public async Task<IActionResult> UserHistory(int number, [FromQuery] PageQuery page, CancellationToken cancellationToken) =>
-            Ok(await _auditLogService.GetAsync("User", number, page, cancellationToken));
+        public async Task<IActionResult> UserHistory(int number, [FromQuery] PageQuery paging, CancellationToken cancellationToken) =>
+            Ok(await _auditLogService.GetAsync("User", number, paging, cancellationToken));
     }
 }

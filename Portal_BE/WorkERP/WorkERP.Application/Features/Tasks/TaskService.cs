@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using WorkERP.Application.Common;
+using WorkERP.Application.Features.Projects;
 using WorkERP.Application.Interfaces;
 using WorkERP.Domain.Entities;
 using WorkERP.Domain.Enums;
@@ -15,6 +16,9 @@ namespace WorkERP.Application.Features.Tasks
         private static readonly Error CannotAssign = new(ErrorType.Forbidden, "You are not allowed to assign tasks to others.");
         private static readonly Error UnknownProject = new(ErrorType.Validation, "Project does not exist.");
         private static readonly Error UnknownAssignee = new(ErrorType.Validation, "Assignee does not exist or is not active.");
+
+        private static readonly Error OnlyEmployees = new(ErrorType.Forbidden, "You can assign tasks only to employees or yourself.");
+        private static readonly Error NotMember = new(ErrorType.Validation, "The assignee is not a member of this project.");
 
         private readonly IApplicationDbContext _db;
         private readonly ICurrentUser _currentUser;
@@ -72,9 +76,12 @@ namespace WorkERP.Application.Features.Tasks
             }
 
             if (assignee is { IsActive: false }) return UnknownAssignee;
+            if (assignee is not null && !MayAssignTo(actor, assignee)) return OnlyEmployees;
 
-            var projectId = await FindProjectIdAsync(request.ProjectNumber, cancellationToken);
+            var projectId = await FindProjectIdAsync(request.ProjectNumber, actor, cancellationToken);
             if (request.ProjectNumber is not null && projectId is null) return UnknownProject;
+
+            if (!await IsMemberAsync(projectId, assigneeId, cancellationToken)) return NotMember;
 
             var task = new TaskItem
             {
@@ -110,10 +117,24 @@ namespace WorkERP.Application.Features.Tasks
             {
                 if (!canAssign) return CannotAssign;
                 if (assignee is { IsActive: false }) return UnknownAssignee;
+                if (assignee is not null && !MayAssignTo(actor, assignee)) return OnlyEmployees;
             }
 
-            var projectId = await FindProjectIdAsync(request.ProjectNumber, cancellationToken);
+            // Keeping the current project is allowed even for someone who is not (or no longer) its member
+            var currentProject = task.ProjectId is null
+                ? null
+                : await _db.Projects.Where(p => p.Id == task.ProjectId).Select(p => (int?)p.Number).FirstOrDefaultAsync(cancellationToken);
+            var projectId = request.ProjectNumber == currentProject
+                ? task.ProjectId
+                : await FindProjectIdAsync(request.ProjectNumber, actor, cancellationToken);
             if (request.ProjectNumber is not null && projectId is null) return UnknownProject;
+
+            // checked only when something changes, so old tasks can still be edited
+            if ((assigneeId != task.AssigneeId || projectId != task.ProjectId)
+                && !await IsMemberAsync(projectId, assigneeId, cancellationToken))
+            {
+                return NotMember;
+            }
 
             if (request.Status != task.Status)
             {
@@ -147,10 +168,16 @@ namespace WorkERP.Application.Features.Tasks
         }
 
         // The one place that decides which tasks a user may see or change
-        private IQueryable<TaskItem> VisibleTo(Actor actor) =>
-            actor.Can(PermissionNames.TasksViewAll)
-                ? _db.Tasks
+        // Admin: all. With Tasks.ViewAll (Manager): everything in their projects and their own. Others: their own.
+        private IQueryable<TaskItem> VisibleTo(Actor actor)
+        {
+            if (actor.IsAdmin) return _db.Tasks;
+
+            return actor.Can(PermissionNames.TasksViewAll)
+                ? _db.Tasks.Where(t => t.CreatedById == actor.Id || t.AssigneeId == actor.Id
+                    || t.Project!.Members.Any(m => m.UserId == actor.Id))
                 : _db.Tasks.Where(t => t.CreatedById == actor.Id || t.AssigneeId == actor.Id);
+        }
 
         // One SQL query that reads only the columns in the response
         private IQueryable<TaskResponse> Project(IQueryable<TaskItem> tasks)
@@ -167,16 +194,26 @@ namespace WorkERP.Application.Features.Tasks
                 showWho ? _db.Users.Where(u => u.Id == t.UpdatedById).Select(u => u.FullName).FirstOrDefault() : null));
         }
 
-        private Task<Guid?> FindProjectIdAsync(int? number, CancellationToken cancellationToken) =>
+        // only a project the user can see may be chosen
+        private Task<Guid?> FindProjectIdAsync(int? number, Actor actor, CancellationToken cancellationToken) =>
             number is null
                 ? Task.FromResult<Guid?>(null)
-                : _db.Projects.Where(p => p.Number == number).Select(p => (Guid?)p.Id).FirstOrDefaultAsync(cancellationToken);
+                : _db.VisibleProjects(actor).Where(p => p.Number == number).Select(p => (Guid?)p.Id).FirstOrDefaultAsync(cancellationToken);
+
+        private static bool MayAssignTo(Actor actor, FoundUser user) =>
+            actor.IsAdmin || user.Id == actor.Id || user.IsEmployee;
+
+        // A project task goes to a member. An Admin works on every project.
+        private async Task<bool> IsMemberAsync(Guid? projectId, Guid? userId, CancellationToken cancellationToken) =>
+            projectId is null || userId is null
+            || await _db.ProjectMembers.AnyAsync(m => m.ProjectId == projectId && m.UserId == userId, cancellationToken)
+            || await _db.UserRoles.AnyAsync(ur => ur.UserId == userId && ur.Role.Name == RoleNames.Admin, cancellationToken);
 
         private async Task<FoundUser?> FindUserAsync(int? number, CancellationToken cancellationToken) =>
             number is null
                 ? null
-                : await _db.Users.Where(u => u.Number == number).Select(u => new FoundUser(u.Id, u.IsActive)).FirstOrDefaultAsync(cancellationToken);
+                : await _db.Users.Where(u => u.Number == number).Select(u => new FoundUser(u.Id, u.IsActive, u.UserRoles.All(ur => ur.Role.Name == RoleNames.Employee))).FirstOrDefaultAsync(cancellationToken);
 
-        private record FoundUser(Guid Id, bool IsActive);
+        private record FoundUser(Guid Id, bool IsActive, bool IsEmployee);
     }
 }

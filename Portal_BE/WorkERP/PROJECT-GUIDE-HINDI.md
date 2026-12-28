@@ -56,8 +56,10 @@ Ye file un logon ke liye hai jo project ko pehli baar samajhna chahte hain, chah
 | Role | Kya kar sakta hai |
 |---|---|
 | **Admin** | Sab kuch |
-| **Manager** | Projects aur tasks ka sab kuch, users ki list dekhna. Users banana ya role badalna nahi |
-| **Employee** | Apne tasks dekhna, banana, update karna; projects dekhna |
+| **Manager** | Sirf apne projects (jisme member hai) aur unke saare tasks; task sirf Employee ko ya khud ko dena; project banana aur usme Employees jodna. Users banana ya role badalna nahi |
+| **Employee** | Sirf apne tasks dekhna, banana, update karna; apne projects dekhna |
+
+**Project members:** Manager aur Employee ko project tabhi dikhta hai jab wo uska member ho. Admin **Projects → Edit → Members** se jodta hai. Project ka task sirf member (ya Admin) ko assign ho sakta hai.
 
 ---
 
@@ -194,7 +196,7 @@ Kisi bhi step par gadbad ho to wahin se error wapas jata hai.
 | **DTO** (`Request` / `Response`) | Data ka wo shape jo andar aata ya bahar jata hai |
 | **Dependency Injection** | Class ko jo chahiye wo khud nahi banati; ASP.NET banakar deta hai |
 | **Access token (JWT)** | Login ke baad milne wala pass, 15 minute valid |
-| **Refresh token** | Bina password ke naya pass lene ke liye, 7 din valid |
+| **Refresh token** | Bina password ke naya pass lene ke liye, 7 din valid. Browser mein `HttpOnly` cookie mein rehta hai, jise JavaScript padh nahi sakti |
 | **Hash** | Password ko aise code mein badalna jise wapas password nahi bana sakte |
 | **Permission** | Ek chhota haq, jaise `Tasks.Create` |
 | **Migration** | Database mein badlav ka code |
@@ -209,6 +211,7 @@ Kisi bhi step par gadbad ho to wahin se error wapas jata hai.
 Users --< UserRoles >-- Roles --< RolePermissions >-- Permissions
 Users --< RefreshTokens
 Projects --< Tasks >-- Users (banane wala aur assignee)
+Projects --< ProjectMembers >-- Users
 AuditLogs        (history)
 EmailMessages    (mail outbox)
 ```
@@ -264,6 +267,8 @@ dotnet run --project WorkERP.API --launch-profile http
 ---
 
 ## 10. Step by step use karna
+
+> Ye saare kaam ab app ki screens se bhi ho sakte hain (http://localhost:5173): **Users**, **Projects**, **Tasks** aur **Dashboard**. Role permissions aur History ki screen abhi nahi hai, unke liye Swagger use karein.
 
 Poori kahani: Admin login karta hai, do log add karta hai, project banata hai, phir task diya jata hai.
 

@@ -8,6 +8,9 @@ namespace WorkERP.Application.Features.Users
 
     public record ResetPasswordRequest(string TemporaryPassword);
 
+    // For dropdowns such as "Assign to": no email, phone or role
+    public record UserOption(int Number, string FullName, string Role);
+
     // Never contains the password hash
     public record UserResponse(
         int Number,

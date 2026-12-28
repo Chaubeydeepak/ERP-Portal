@@ -45,6 +45,16 @@ namespace WorkERP.Infrastructure.Data.Auditing
                         });
                         break;
 
+                    case ProjectMember link:
+                        var memberName = db.Find<User>(link.UserId)?.FullName;
+                        var memberAction = entry.State == EntityState.Deleted ? "MemberRemoved" : "MemberAdded";
+                        logs.Add(() =>
+                        {
+                            var project = db.Find<Project>(link.ProjectId);
+                            return Line(user, now, memberAction, "Project", project?.Number, project?.Name, Single("Member", memberName));
+                        });
+                        break;
+
                     case RolePermission link:
                         var permissionName = db.Find<Permission>(link.PermissionId)?.Name;
                         var targetRole = db.Find<Role>(link.RoleId)?.Name;

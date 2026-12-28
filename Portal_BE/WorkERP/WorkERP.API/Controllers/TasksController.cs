@@ -18,14 +18,14 @@ namespace WorkERP.API.Controllers
 
         [HttpGet]
         [Authorize(Policy = PermissionNames.TasksView)]
-        public async Task<IActionResult> GetAll([FromQuery] TaskFilter filter, [FromQuery] PageQuery page, CancellationToken cancellationToken) =>
-            Ok(await _taskService.GetAllAsync(filter, page, CurrentActor, cancellationToken));
+        public async Task<IActionResult> GetAll([FromQuery] TaskFilter filter, [FromQuery] PageQuery paging, CancellationToken cancellationToken) =>
+            Ok(await _taskService.GetAllAsync(filter, paging, CurrentActor, cancellationToken));
 
         // Open tasks assigned to the logged-in user
         [HttpGet("my")]
         [Authorize(Policy = PermissionNames.TasksView)]
-        public async Task<IActionResult> Mine([FromQuery] PageQuery page, CancellationToken cancellationToken, [FromQuery] MyTaskView view = MyTaskView.All) =>
-            Ok(await _taskService.GetMineAsync(view, page, CurrentActor, cancellationToken));
+        public async Task<IActionResult> Mine([FromQuery] PageQuery paging, CancellationToken cancellationToken, [FromQuery] MyTaskView view = MyTaskView.All) =>
+            Ok(await _taskService.GetMineAsync(view, paging, CurrentActor, cancellationToken));
 
         [HttpGet("my/summary")]
         [Authorize(Policy = PermissionNames.TasksView)]

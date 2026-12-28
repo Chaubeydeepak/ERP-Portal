@@ -1,5 +1,7 @@
 using System.Text.Json.Serialization;
 using System.Threading.RateLimiting;
+using Microsoft.AspNetCore.HttpOverrides;
+using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.OpenApi.Models;
 using WorkERP.API.Authorization;
 using WorkERP.Application;
@@ -51,18 +53,29 @@ builder.Services.AddAuthorization(options =>
 // Errors are returned in one format, without internal details
 builder.Services.AddProblemDetails();
 
-// At most 10 login-type requests per minute from one IP address
+// Limits per minute from one IP address. Refresh has its own: it runs on every page load.
 builder.Services.AddRateLimiter(options =>
 {
     options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
-    options.AddPolicy("auth", context => RateLimitPartition.GetFixedWindowLimiter(
-        context.Connection.RemoteIpAddress?.ToString() ?? "unknown",
-        _ => new FixedWindowRateLimiterOptions { PermitLimit = 10, Window = TimeSpan.FromMinutes(1) }));
+
+    static void PerIp(RateLimiterOptions limiter, string name, int permits) =>
+        limiter.AddPolicy(name, context => RateLimitPartition.GetFixedWindowLimiter(
+            context.Connection.RemoteIpAddress?.ToString() ?? "unknown",
+            _ => new FixedWindowRateLimiterOptions { PermitLimit = permits, Window = TimeSpan.FromMinutes(1) }));
+
+    PerIp(options, "auth", 10);       // login and change password: stops password guessing
+    PerIp(options, "refresh", 60);
 });
+
+// Behind a proxy every request seems to come from the proxy. Read the real address from
+// X-Forwarded-For. By default only a proxy on this same computer is trusted.
+builder.Services.Configure<ForwardedHeadersOptions>(options => options.ForwardedHeaders = ForwardedHeaders.XForwardedFor);
 
 var app = builder.Build();
 
 // Configure the HTTP request pipeline.
+app.UseForwardedHeaders();
+
 // First, so it catches errors from everything below
 app.UseExceptionHandler();
 

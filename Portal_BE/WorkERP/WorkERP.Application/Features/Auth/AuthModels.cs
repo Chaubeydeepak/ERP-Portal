@@ -12,4 +12,7 @@ namespace WorkERP.Application.Features.Auth
         string RefreshToken,
         DateTime RefreshTokenExpiresAt,
         bool MustChangePassword);
+
+    // What the browser receives: the refresh token is not here, it goes into a cookie
+    public record SessionResponse(string AccessToken, DateTime AccessTokenExpiresAt, bool MustChangePassword);
 }

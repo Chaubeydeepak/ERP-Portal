@@ -6,6 +6,7 @@ namespace WorkERP.Application.Features.Users
     public interface IUserService
     {
         Task<PagedResult<UserResponse>> GetAllAsync(PageQuery page, CancellationToken cancellationToken);
+        Task<List<UserOption>> GetOptionsAsync(Actor actor, CancellationToken cancellationToken);
         Task<Result<UserResponse>> GetByNumberAsync(int number, CancellationToken cancellationToken);
         Task<Result<UserResponse>> CreateAsync(CreateUserRequest request, Actor actor, CancellationToken cancellationToken);
         Task<Result<UserResponse>> UpdateAsync(int number, UpdateUserRequest request, Actor actor, CancellationToken cancellationToken);

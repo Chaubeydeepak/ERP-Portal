@@ -13,6 +13,7 @@ namespace WorkERP.Application.Interfaces
         DbSet<RolePermission> RolePermissions { get; }
         DbSet<RefreshToken> RefreshTokens { get; }
         DbSet<Project> Projects { get; }
+        DbSet<ProjectMember> ProjectMembers { get; }
         DbSet<TaskItem> Tasks { get; }
         DbSet<AuditLog> AuditLogs { get; }
 
